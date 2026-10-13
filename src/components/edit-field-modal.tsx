@@ -11,13 +11,11 @@ export type EditFieldModalField = Pick<
   "icon" | "keyboardType" | "autoCapitalize" | "secureTextEntry"
 > & {
   key: string;
-  // Opcional: se omite cuando el título del modal ya deja claro qué campo es
-  // (evita repetir casi el mismo texto dos veces seguidas).
+  // Se omite cuando el título del modal ya identifica el campo.
   label?: string;
   value: string;
   placeholder?: string;
-  // Texto de ayuda debajo de este campo en particular (ej. los requisitos
-  // de la nueva contraseña).
+  // Indicación bajo el campo (por ejemplo, los requisitos de la contraseña).
   helperText?: string;
 };
 
@@ -26,18 +24,18 @@ export type EditFieldModalProps = {
   title: string;
   fields: EditFieldModalField[];
   saveLabel?: string;
-  // Devuelve un mensaje de error, o null si los valores son válidos.
+  // Devuelve el mensaje de error o null si los valores son válidos.
   validate?: (values: Record<string, string>) => string | null;
   onSave: (values: Record<string, string>) => void;
   onClose: () => void;
 };
 
 /**
- * Modal para editar uno o varios campos relacionados a la vez (por ejemplo,
- * nombre + apellido juntos, o contraseña actual + nueva + confirmar): se
- * abre con los valores actuales, valida al guardar y solo entonces llama a
- * onSave con todos los valores. Usa FormModal, igual que todos los
- * formularios de la app.
+ * Formulario genérico para editar uno o varios campos relacionados (nombre
+ * y apellido, cambio de contraseña, un valor de configuración...).
+ *
+ * Trabaja sobre un borrador local: los cambios solo se entregan a `onSave`
+ * si pasan la validación, y cancelar los descarta.
  */
 export function EditFieldModal({
   visible,
@@ -52,9 +50,9 @@ export function EditFieldModal({
   const [error, setError] = useState<string | null>(null);
   const fieldProps = useFieldTintProps();
 
-  // Cada vez que se abre el modal, precarga los valores actuales de sus
-  // campos. No depende de "fields" (cambia de referencia en cada render)
-  // para no borrar lo que el usuario va escribiendo mientras está abierto.
+  // Inicializa el borrador al abrir. Depende solo de `visible`: `fields`
+  // cambia de referencia en cada render y reiniciaría lo que el usuario está
+  // escribiendo.
   useEffect(() => {
     if (!visible) return;
     const initial: Record<string, string> = {};

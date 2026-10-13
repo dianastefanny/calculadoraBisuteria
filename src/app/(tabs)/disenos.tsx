@@ -20,15 +20,13 @@ import { TabScreen } from "@/components/tab-screen";
 import { AppColors, INK_TEXT, MUTED_TEXT, useThemeColors } from "@/constants/app-theme";
 
 /**
- * Pestaña Diseños: se crean diseños de piezas indicando qué materiales usan
- * y en qué cantidad, para que más adelante Cálculos les sume el tiempo de
- * mano de obra y otros costos. Conectada al backend real
+ * Diseños de piezas: cada uno define su receta de materiales y cantidades,
+ * que Cálculos usa como base del costo. Listado con foto, búsqueda por
+ * nombre o referencia, y acciones de crear, editar y eliminar
  * (GET/DELETE /designs).
  *
- * "+ Nuevo diseño" y el lápiz de cada tarjeta abren el mismo
- * DesignFormModal (sin diseño = crear, con diseño = editar); el bote de
- * basura pide confirmación (ConfirmDialog) antes de eliminar — mismo patrón
- * que Materiales y Empaques.
+ * Creación y edición comparten DesignFormModal; la eliminación requiere
+ * confirmación.
  */
 export default function Disenos() {
   const theme = useThemeColors();
@@ -40,9 +38,8 @@ export default function Disenos() {
   const [deletingDesign, setDeletingDesign] = useState<ApiDesign | null>(null);
   const [search, setSearch] = useState("");
 
-  // Solo la primera carga muestra "Cargando diseños...". Las siguientes (al
-  // deslizar para actualizar, que ya muestra su propia ruedita, o después de
-  // guardar/eliminar) se hacen en silencio, mismo patrón que Materiales.
+  // El indicador de carga solo se muestra la primera vez; las recargas
+  // posteriores (al actualizar, guardar o eliminar) son silenciosas.
   const hasLoadedOnce = useRef(false);
 
   const loadDesigns = useCallback(async () => {

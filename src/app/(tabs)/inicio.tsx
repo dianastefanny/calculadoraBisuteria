@@ -21,6 +21,7 @@ type Statistics = {
   lastCalculationAt: string | null;
 };
 
+// Texto de la fecha del último cálculo, o un aviso si aún no hay ninguno.
 function formatLastCalculation(value: string | null) {
   if (!value) return "Aún no has calculado ninguna pieza.";
   return `Último cálculo: ${new Date(value).toLocaleDateString("es-CO", {
@@ -31,12 +32,8 @@ function formatLastCalculation(value: string | null) {
 }
 
 /**
- * Pestaña Inicio: primera pantalla después de iniciar sesión. Muestra un
- * resumen de cuántos materiales, empaques, diseños y cálculos tiene el
- * usuario, conectado al backend real (GET /statistics/summary). Cada
- * tarjeta es tocable y lleva directo a la pantalla correspondiente —
- * reemplaza los numeritos que antes aparecían junto al título de
- * Materiales/Empaques/Diseños/Historial.
+ * Pantalla de Inicio, la primera tras iniciar sesión. Muestra el resumen de
+ * la cuenta (GET /statistics/summary); cada indicador navega a su sección.
  */
 export default function Inicio() {
   const theme = useThemeColors();
@@ -44,9 +41,8 @@ export default function Inicio() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // "loading" arranca en true, así que solo la primera carga muestra
-  // "Cargando..."; al deslizar para actualizar se recarga en silencio (ya
-  // se ve la ruedita) sin que las tarjetas parpadeen.
+  // loading solo es true en la carga inicial; las recargas posteriores son
+  // silenciosas para que las tarjetas no parpadeen.
   const loadStatistics = useCallback(async () => {
     try {
       setStats(await fetchStatistics());

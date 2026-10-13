@@ -3,40 +3,30 @@ import { useColorScheme } from "nativewind";
 import AppColorsRaw from "./app-colors.js";
 
 /**
- * Paleta única de colores de Cuenta Cuentas, lista para usar en cualquier
- * pantalla o componente como AppColors.background, AppColors.turquoise, etc.
+ * Paleta de la marca para uso desde código (íconos, estilos en línea).
  *
- * Los valores reales están en app-colors.js (no en este archivo) porque
- * tailwind.config.js también necesita leerlos para generar las clases de
- * color de Tailwind, y ese archivo de configuración no puede leer TypeScript.
- * Aquí solo se vuelven a exportar con el mismo nombre que ya usan las pantallas.
+ * Los valores viven en app-colors.js porque tailwind.config.js también los
+ * consume para generar las clases de color, y la configuración de Tailwind
+ * no puede importar TypeScript.
  */
 export const AppColors = AppColorsRaw;
 
 // -----------------------------------------------------------------------
-// Modo oscuro/claro: NO son colores nuevos, son los mismos 8 oficiales de
-// AppColors reorganizados en 3 "roles" que cambian de superficie según el
-// tema activo (ver el porqué en el plan: pantallas y modales ya usaban
-// exactamente este mismo patrón "lienzo + tinta", cada uno con su lienzo
-// fijo; esto solo hace que el lienzo sea el mismo en toda la app y
-// dependa del tema en vez de estar fijo por componente).
+// Roles de color dependientes del tema. No agregan colores a la paleta:
+// asignan los existentes según el modo claro u oscuro.
 //
-//   canvas   = fondo de pantallas y de superficies "elevadas" (modales,
-//              FormError). Oscuro: background. Claro: white.
-//   ink      = texto/ícono principal sobre ese canvas. Es el color opuesto
-//              al canvas (oscuro: white, claro: background).
-//   mutedInk = texto/ícono secundario (subtítulos, ayudas, lápiz/basura).
-//              Oscuro: softText (gris). Claro: background al 55%
-//              (backgroundMuted, ya existía para los modales blancos).
+//   canvas   Fondo de pantallas y superficies elevadas (modales, avisos).
+//            Oscuro: background · Claro: white.
+//   ink      Texto e íconos principales sobre el canvas (su opuesto).
+//            Oscuro: white · Claro: background.
+//   mutedInk Texto e íconos secundarios (ayudas, acciones de lápiz/papelera).
+//            Oscuro: softText · Claro: backgroundMuted (background al 55 %).
 //
-// Verde, turquesa, verde claro, rojo, amarillo, el degradado del botón y
-// el tinte turquesa de Card/AppHeader/badges NO cambian entre temas — ya
-// se ven bien sobre fondo claro u oscuro, así que se siguen usando tal
-// cual vía AppColors.* en cualquier archivo.
+// Los colores de acento (verde, turquesa, rojo, amarillo) y el degradado
+// de los botones no cambian con el tema y se usan directo desde AppColors.
 // -----------------------------------------------------------------------
 
-// Clases de Tailwind ya armadas con su par "base + dark:variante", para no
-// repetir la combinación en cada archivo que necesite el canvas/ink/mutedInk.
+// Clases de Tailwind con su variante dark: ya resuelta para cada rol.
 export const CANVAS_BG = "bg-white dark:bg-brand-background";
 export const INK_TEXT = "text-brand-background dark:text-white";
 export const MUTED_TEXT = "text-brand-background/55 dark:text-brand-soft-text";
@@ -45,12 +35,9 @@ export const FIELD_TINT_BG = "bg-brand-background/[0.08] dark:bg-white/10";
 export const FIELD_TINT_BORDER = "border-brand-background/20 dark:border-white/20";
 
 /**
- * Para los lugares donde el color no se puede dar por className (por
- * ejemplo el `color` de un ícono de Ionicons o `placeholderTextColor`):
- * devuelve los mismos 3 roles de arriba ya resueltos al valor que le toca
- * según el tema activo, más el resto de AppColors sin cambios.
- *
- * Ejemplo: <Ionicons name="trash" color={useThemeColors().mutedInk} />
+ * Roles de color resueltos al tema activo, para propiedades que no aceptan
+ * className (el `color` de un ícono, `placeholderTextColor`, etc.). Incluye
+ * también el resto de la paleta sin cambios.
  */
 export function useThemeColors() {
   const { colorScheme } = useColorScheme();
@@ -65,13 +52,9 @@ export function useThemeColors() {
 }
 
 /**
- * Props listas para pasarle a TextField dentro de un canvas (modales de
- * crear/editar, campos claros de Cálculos): la misma caja sutil
- * (FIELD_TINT_BORDER/FIELD_TINT_BG) con el color de texto/placeholder que
- * le toca según el tema. Antes este mismo objeto estaba copiado igual en
- * EditFieldModal, MaterialFormModal, PackagingFormModal y DesignFormModal.
- *
- * Ejemplo: <TextField value={x} onChangeText={setX} {...useFieldTintProps()} />
+ * Props de estilo para un TextField ubicado sobre el canvas (formularios y
+ * Cálculos): fondo y borde sutiles con el color de texto y de placeholder
+ * correspondientes al tema activo.
  */
 export function useFieldTintProps() {
   const theme = useThemeColors();

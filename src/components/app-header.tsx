@@ -17,21 +17,20 @@ export type AppHeaderProps = {
 };
 
 /**
- * Encabezado compartido por todas las pantallas posteriores al inicio de
- * sesión (Materiales, Empaques, Diseños, Cálculos, Historial,
- * Configuraciones): logo pequeño, selector de moneda y botón para cerrar
- * sesión (con su propio diálogo de confirmación).
+ * Encabezado de las pantallas con pestañas: logo de la marca, selector de
+ * moneda y cierre de sesión con confirmación.
  */
 export function AppHeader({ className = "" }: AppHeaderProps) {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const currentCurrency = useCurrency();
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
-  // Posición del menú de moneda, calculada a partir del botón real (ver
-  // openCurrencyMenu) para que el menú aparezca siempre justo debajo de él,
-  // sin depender de posicionamiento "absolute" anidado.
+  // Posición del menú de moneda en coordenadas de la ventana, calculada a
+  // partir del botón que lo abre (ver openCurrencyMenu).
   const [menuPosition, setMenuPosition] = useState({ top: 0, right: 0 });
   const currencyTriggerRef = useRef<View>(null);
 
+  // Mide la posición real del botón en pantalla para anclar el menú justo
+  // debajo, alineado a su borde derecho.
   const openCurrencyMenu = () => {
     currencyTriggerRef.current?.measureInWindow((x, y, width, height) => {
       setMenuPosition({
@@ -42,20 +41,18 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
     });
   };
 
-  // Cambia la moneda al instante (sin esperar al servidor) y en paralelo la
-  // guarda en la cuenta del usuario para la próxima vez que inicie sesión
-  // (mismo patrón que el tema claro/oscuro en configuraciones.tsx). Si falla
-  // el guardado remoto, la moneda ya cambió localmente y no bloquea al
-  // usuario.
+  // Actualización optimista: la moneda cambia de inmediato en la app y se
+  // persiste en la cuenta en segundo plano, para restaurarla en el próximo
+  // inicio de sesión. Un fallo al guardar no revierte el cambio local.
   const selectCurrency = (code: (typeof CURRENCY_OPTIONS)[number]["code"]) => {
     setCurrency(code);
     setCurrencyMenuOpen(false);
     updateConfiguration({ currency: code }).catch(() => {});
   };
 
-  // Invalida el token en el backend y borra el guardado en este dispositivo
-  // antes de volver a login (logoutUser no lanza error si el backend no
-  // responde: el usuario igual debe poder salir localmente).
+  // Revoca el token en el backend y lo elimina del dispositivo. logoutUser no
+  // lanza error si el servidor no responde, así que el cierre de sesión local
+  // siempre se completa.
   const confirmLogout = async () => {
     setConfirmingLogout(false);
     await logoutUser();
@@ -108,8 +105,8 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         </Pressable>
       </View>
 
-      {/* Modal en vez de un menú "absolute" anidado: así se dibuja siempre
-          por encima de todo (igual que ConfirmDialog) sin depender de z-index. */}
+      {/* El menú se renderiza en un Modal para quedar por encima de todo el
+          contenido sin depender del z-index de los contenedores. */}
       <Modal
         visible={currencyMenuOpen}
         transparent

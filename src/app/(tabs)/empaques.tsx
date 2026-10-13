@@ -22,6 +22,8 @@ import { TabScreen } from "@/components/tab-screen";
 import { AppColors, INK_TEXT, MUTED_TEXT, useThemeColors } from "@/constants/app-theme";
 import { formatAmount, useCurrency, type CurrencyOption } from "@/constants/currency-store";
 
+// Estado de disponibilidad según el stock; un valor no numérico se trata
+// como agotado.
 function getPackagingStatus(packaging: ApiPackaging): "Disponible" | "Agotado" {
   const stockNumber = Number(packaging.stock);
   return Number.isFinite(stockNumber) && stockNumber > 0
@@ -29,19 +31,18 @@ function getPackagingStatus(packaging: ApiPackaging): "Disponible" | "Agotado" {
     : "Agotado";
 }
 
+// Línea de detalle de la tarjeta: cantidad disponible y costo unitario.
 function formatPackagingDetail(packaging: ApiPackaging, currency: CurrencyOption) {
   return `${packaging.stock} disponibles · ${currency.symbol}${formatAmount(packaging.unitCost, currency.code)} c/u`;
 }
 
 /**
- * Pestaña Empaques: clases de empaque guardadas por el usuario, usadas al
- * cotizar una pieza (Cálculos, sección "Empaques y Presentación").
- * Conectada al backend real (GET/DELETE /packagings).
+ * Catálogo de empaques que se pueden asociar a una cotización en Cálculos:
+ * listado con búsqueda y acciones de crear, editar y eliminar
+ * (GET/DELETE /packagings).
  *
- * "+ Nuevo empaque" y el lápiz de cada tarjeta abren el mismo
- * PackagingFormModal (sin empaque = crear, con empaque = editar); el bote de
- * basura pide confirmación (ConfirmDialog) antes de eliminar — mismo patrón
- * que Materiales.
+ * Creación y edición comparten PackagingFormModal; la eliminación requiere
+ * confirmación.
  */
 export default function Empaques() {
   const currency = useCurrency();
@@ -57,10 +58,9 @@ export default function Empaques() {
     useState<ApiPackaging | null>(null);
   const [search, setSearch] = useState("");
 
-  // Solo la primera carga muestra "Cargando empaques...". Las siguientes
-  // (cada vez que se vuelve a esta pestaña) se actualizan en silencio, para
-  // que el stock quede al día después de marcar una pieza como vendida en
-  // Historial, sin parpadeo en la lista.
+  // El indicador de carga solo se muestra la primera vez. Las recargas al
+  // volver a la pestaña son silenciosas y mantienen el stock al día tras
+  // registrar ventas en Historial.
   const hasLoadedOnce = useRef(false);
 
   const loadPackagings = useCallback(async () => {
@@ -76,9 +76,8 @@ export default function Empaques() {
     }
   }, []);
 
-  // useFocusEffect (no useEffect) porque las 7 pestañas quedan montadas en
-  // memoria (Tabs de Expo Router): un useEffect normal solo se dispara la
-  // primera vez que abres esta pestaña.
+  // useFocusEffect en lugar de useEffect: las pestañas permanecen montadas,
+  // así que un useEffect solo se ejecutaría la primera vez que se abre.
   useFocusEffect(
     useCallback(() => {
       loadPackagings();

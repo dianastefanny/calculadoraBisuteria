@@ -9,10 +9,8 @@ export type EmptyStateProps = {
 };
 
 /**
- * Tarjeta con un mensaje gris centrado para cuando una lista no tiene nada
- * que mostrar — ya sea porque el usuario no ha creado nada todavía, o
- * porque una búsqueda no encontró resultados. Se usa en Materiales,
- * Empaques, Diseños e Historial.
+ * Mensaje para listas sin contenido: tanto cuando el usuario aún no ha
+ * registrado nada como cuando una búsqueda no arroja resultados.
  */
 export function EmptyState({ message, className = "mb-3" }: EmptyStateProps) {
   return (

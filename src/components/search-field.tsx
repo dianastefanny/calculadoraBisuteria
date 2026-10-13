@@ -3,9 +3,8 @@ import { TextField, type TextFieldProps } from "@/components/text-field";
 export type SearchFieldProps = Omit<TextFieldProps, "icon" | "secureTextEntry">;
 
 /**
- * Campo de búsqueda reutilizable: mismo estilo que TextField, pero ya con el
- * ícono de lupa y el placeholder puestos, para no repetirlo en cada pantalla
- * con lista (Materiales, Empaques, Diseños, Historial).
+ * Campo de búsqueda de los listados: un TextField con el ícono de lupa
+ * fijo. El filtrado lo hace cada pantalla con matchesSearch.
  */
 export function SearchField({
   placeholder = "Buscar...",
@@ -16,8 +15,9 @@ export function SearchField({
   );
 }
 
-// Quita tildes y pasa a minúsculas, para que buscar "aretes" encuentre
-// igual "Aretes" o "arêtes".
+// Normaliza para comparar sin distinguir mayúsculas ni diacríticos: la
+// descomposición NFD separa cada tilde de su letra y la expresión regular
+// elimina esas marcas combinantes.
 function normalize(text: string) {
   return text
     .normalize("NFD")
@@ -25,8 +25,11 @@ function normalize(text: string) {
     .toLowerCase();
 }
 
-// true si "query" aparece dentro de "haystack", sin importar mayúsculas ni
-// tildes. Con la búsqueda vacía, todo hace match (no filtra nada todavía).
+/**
+ * Indica si `query` aparece dentro de `haystack`, sin distinguir mayúsculas
+ * ni tildes. Una búsqueda vacía coincide con todo, de modo que la lista se
+ * muestra completa mientras no se escriba nada.
+ */
 export function matchesSearch(haystack: string, query: string) {
   if (!query.trim()) return true;
   return normalize(haystack).includes(normalize(query));

@@ -19,11 +19,11 @@ import { TextField } from "@/components/text-field";
 import { INK_TEXT, useFieldTintProps } from "@/constants/app-theme";
 import { parseNumberInput } from "@/constants/number-input";
 
-// Opción especial del selector de tipo de prestación que abre el
-// mini-formulario de "crear tipo nuevo" en vez de seleccionarla directamente.
+// Identificador de la opción "+ Crear nuevo tipo de prestación..." del
+// selector: al elegirla se abre el formulario de tipo nuevo.
 const NEW_BENEFIT_TYPE_ID = "__new__";
 
-// Forma de la prestación tal como la devuelve client.js (mapBenefitFromApi).
+// Prestación normalizada por client.js (mapBenefitFromApi).
 export type ApiBenefit = {
   id: string;
   benefitTypeId: string;
@@ -35,18 +35,18 @@ export type ApiBenefit = {
 export type BenefitFormModalProps = {
   visible: boolean;
   onClose: () => void;
-  // Si se pasa una prestación, el modal la edita; si no, crea una nueva.
+  // Con una prestación el formulario funciona en modo edición; sin ella, en modo creación.
   benefit?: ApiBenefit | null;
-  // Se llama después de crear/editar con éxito, para recargar la lista.
+  // Se invoca tras guardar con éxito, para que la pantalla recargue la lista.
   onSaved: () => void;
 };
 
 /**
- * Modal para crear o editar una prestación legal: tipo de prestación,
- * nombre y porcentaje — conectado al backend real
- * (GET/POST/PUT /benefits, GET/POST /benefit-types). El usuario puede
- * crear sus propios tipos de prestación al vuelo desde el mismo selector,
- * igual que con los costos indirectos.
+ * Formulario de creación y edición de prestaciones legales: tipo, nombre y
+ * porcentaje sobre el salario.
+ *
+ * Consume POST/PUT /benefits y GET/POST /benefit-types. Permite registrar
+ * un tipo nuevo desde el propio selector.
  */
 export function BenefitFormModal({
   visible,
@@ -66,7 +66,7 @@ export function BenefitFormModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Mini-formulario para crear un tipo de prestación nuevo desde el mismo selector.
+  // Estado del formulario secundario para crear un tipo de prestación.
   const [creatingBenefitType, setCreatingBenefitType] = useState(false);
   const newBenefitTypeField: EditFieldModalField[] = [
     {
@@ -105,6 +105,7 @@ export function BenefitFormModal({
     setBenefitTypeId(id);
   };
 
+  // Crea el tipo, lo agrega a las opciones y lo deja seleccionado.
   const saveBenefitType = async (values: Record<string, string>) => {
     try {
       const created = await createBenefitType({ name: values.name.trim() });
@@ -116,6 +117,8 @@ export function BenefitFormModal({
     }
   };
 
+  // Valida los campos obligatorios y que el porcentaje esté entre 0 y 100
+  // antes de enviar.
   const save = async () => {
     if (!benefitTypeId || !name.trim() || !percentage) {
       setError("Completa el tipo de prestación, el nombre y el porcentaje.");

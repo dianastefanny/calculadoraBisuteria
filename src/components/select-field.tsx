@@ -25,21 +25,18 @@ export type SelectFieldProps = {
   options: SelectFieldOption[];
   onSelect: (id: string) => void;
   className?: string;
-  // Reemplaza el recuadro por defecto por un disparador propio (por ejemplo,
-  // el botón degradado de Button); recibe "open" para abrir el mismo modal
-  // de opciones que usa el recuadro por defecto.
+  // Render prop para reemplazar el campo por un disparador propio (por
+  // ejemplo, un Button); recibe la función que abre la lista de opciones.
   trigger?: (open: () => void) => ReactNode;
-  // Versión compacta (menos alto). Si no se indica, es compacta solo dentro
-  // de un FormModal (ver field-density.ts).
+  // Fuerza la variante compacta. Si se omite, se hereda de FieldDensityContext
+  // (compacta dentro de un FormModal, normal en el resto).
   compact?: boolean;
 };
 
 /**
- * Campo de "seleccionar de una lista": al tocarlo se abre una ventana
- * pequeña (Modal) con las opciones; al elegir una, se cierra sola. Se usa en
- * vez de desplegar la lista dentro del mismo formulario (eso lo estiraba).
- *
- * Ejemplo: <SelectField label="Categoría" value={categoryId} placeholder="Seleccionar..." options={[{id:"1", label:"Piedras"}]} onSelect={setCategoryId} />
+ * Selector de una opción. Las opciones se muestran en un modal en lugar de
+ * un desplegable en línea, para no alterar la altura del formulario; al
+ * elegir una, el modal se cierra.
  */
 export function SelectField({
   label,
@@ -85,9 +82,10 @@ export function SelectField({
         onRequestClose={() => setOpen(false)}
       >
         <View className="flex-1 items-center justify-center p-6">
-          {/* Fondo oscuro como capa aparte (tocarlo cierra la lista); la
-              tarjeta no va dentro de un Pressable para que no le "robe" el
-              toque al ScrollView y la lista se desplace sin trabarse. */}
+          {/* El fondo es una capa independiente que cierra el modal al
+              tocarla. La tarjeta no se anida en un Pressable: competiría con
+              el ScrollView por el gesto y la lista se trabaría al
+              desplazarla. */}
           <Pressable
             onPress={() => setOpen(false)}
             className="absolute inset-0 bg-black/50"

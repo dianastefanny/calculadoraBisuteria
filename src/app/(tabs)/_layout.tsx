@@ -1,15 +1,15 @@
 import { Tabs } from "expo-router";
 
 /**
- * Layout de las 7 pantallas posteriores al inicio de sesión. Usa el
- * navegador de pestañas nativo de Expo Router (en vez del <Stack> +
- * router.replace de antes) para que cada pantalla se monte una sola vez y
- * quede viva en memoria: cambiar de pestaña ya no destruye ni recrea nada,
- * así que no hay pantalla en blanco ni recarga cada vez.
+ * Navegación principal de la sesión iniciada (7 pestañas).
  *
- * La barra de pestañas nativa queda oculta (tabBar={() => null}) porque
- * cada pantalla sigue dibujando su propia barra con el mismo aspecto de
- * siempre, vía TabScreen -> BottomNav — visualmente no cambia nada.
+ * Se usa el navegador de pestañas de Expo Router porque monta cada pantalla
+ * una sola vez y la conserva en memoria: al cambiar de pestaña no se
+ * destruye ni se recarga, y se mantiene el estado (por ejemplo, un cálculo
+ * en curso).
+ *
+ * La barra nativa se oculta (tabBar={() => null}) porque cada pantalla
+ * dibuja la barra de la marca a través de TabScreen -> BottomNav.
  */
 export default function TabsLayout() {
   return (

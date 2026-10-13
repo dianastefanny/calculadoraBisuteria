@@ -1,16 +1,12 @@
-// Aquí viven todos los colores de la marca "Cuenta Cuentas" en un solo lugar.
-// Si algún día cambia el color de la app, se cambia aquí y se actualiza en
-// toda la aplicación automáticamente (pantallas y estilos de Tailwind).
+// Fuente única de los colores de la marca Cuenta Cuentas.
 //
-// Paleta oficial: son exactamente 8 colores (background, white, green,
-// lightGreen, turquoise, softText/placeholder, error, warning). Varias
-// claves de abajo comparten el mismo valor porque cumplen roles distintos
-// en la guía de marca — no hay ningún color fuera de esos 8.
+// La paleta oficial tiene 8 colores; algunas claves comparten valor porque
+// cumplen roles distintos en la guía de marca. Los valores derivados (input,
+// inputBorder, backgroundMuted) son variantes con opacidad de esos colores.
 //
-// Este archivo lo usan dos sitios distintos, por eso está en formato simple
-// (no TypeScript): 1) tailwind.config.js lo lee para crear las clases de
-// color (como "bg-brand-background"), y 2) app-theme.ts lo vuelve a exportar
-// para que las pantallas lo usen directamente como AppColors.background, etc.
+// Se escribe en JavaScript (CommonJS) porque lo consumen dos sitios:
+// tailwind.config.js, que genera las clases bg-brand-*, text-brand-*, etc.,
+// y app-theme.ts, que lo expone al código como AppColors.
 module.exports = {
   background: '#0D3B66', // Azul oscuro: fondo principal de toda la app; también texto/ícono oscuro sobre chips claros (moneda, "Salir", pestaña activa).
   turquoise: '#2CAFAB', // Turquesa: nombre "CUENTA CUENTAS", enlaces, acentos, 2do color del degradado del botón; también base del tinte de los campos de autenticación (ver "input"/"inputBorder").

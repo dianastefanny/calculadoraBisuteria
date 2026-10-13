@@ -12,7 +12,7 @@ import { TextField } from "@/components/text-field";
 import { INK_TEXT, useFieldTintProps } from "@/constants/app-theme";
 import { parseNumberInput } from "@/constants/number-input";
 
-// Forma del empaque tal como lo devuelve src/api/client.js (mapPackagingFromApi).
+// Empaque normalizado por client.js (mapPackagingFromApi).
 export type ApiPackaging = {
   id: string;
   name: string;
@@ -23,17 +23,15 @@ export type ApiPackaging = {
 export type PackagingFormModalProps = {
   visible: boolean;
   onClose: () => void;
-  // Si se pasa un empaque, el modal lo edita; si no, crea uno nuevo.
+  // Con un empaque el formulario funciona en modo edición; sin él, en modo creación.
   packaging?: ApiPackaging | null;
-  // Se llama después de crear/editar con éxito, para recargar la lista.
+  // Se invoca tras guardar con éxito, para que la pantalla recargue la lista.
   onSaved: () => void;
 };
 
 /**
- * Modal para crear o editar un empaque: nombre, valor unitario y cantidad
- * disponible — conectado al backend real (GET/POST/PUT /packagings).
- * Mismo patrón que MaterialFormModal (un solo modal para crear y editar,
- * sin pantalla aparte).
+ * Formulario de creación y edición de empaques: nombre, valor unitario y
+ * cantidad disponible. Consume POST/PUT /packagings.
  */
 export function PackagingFormModal({
   visible,
@@ -50,8 +48,7 @@ export function PackagingFormModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Cada vez que se abre el modal, precarga los datos del empaque (edición)
-  // o limpia el formulario (creación).
+  // Al abrir: precarga el empaque en edición o reinicia el formulario en creación.
   useEffect(() => {
     if (!visible) return;
     setError(null);
@@ -60,6 +57,8 @@ export function PackagingFormModal({
     setStock(packaging?.stock ?? "");
   }, [visible, packaging]);
 
+  // Valida los campos obligatorios y que los valores numéricos sean
+  // interpretables antes de enviar.
   const save = async () => {
     if (!name.trim() || !unitCost) {
       setError("Completa el nombre y el valor unitario.");

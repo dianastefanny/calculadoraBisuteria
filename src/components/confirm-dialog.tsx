@@ -7,10 +7,9 @@ export type ConfirmDialogProps = {
   title: string;
   message: string;
   confirmLabel?: string;
-  // Por defecto muestra "Cancelar". Pasar null (no solo omitirlo) lo
-  // convierte en un simple aviso de un solo botón — útil para mostrar un
-  // error importante que el usuario deba confirmar que leyó, en vez de una
-  // pregunta con dos opciones.
+  // Por defecto "Cancelar". Con null (no basta con omitirlo) el diálogo se
+  // convierte en un aviso de un solo botón, para errores que el usuario debe
+  // reconocer explícitamente.
   cancelLabel?: string | null;
   destructive?: boolean;
   onConfirm: () => void;
@@ -18,24 +17,13 @@ export type ConfirmDialogProps = {
 };
 
 /**
- * Ventana emergente centrada, usada tanto para preguntar "¿estás seguro?"
- * antes de algo importante (pasando cancelLabel) como para mostrar un aviso
- * de un solo botón (sin cancelLabel) — por ejemplo, que no se pudo marcar
- * una pieza como vendida por falta de stock. A diferencia de FormError (que
- * se muestra arriba de la pantalla y puede quedar fuera de la vista si el
- * usuario está desplazado hacia abajo en una lista larga), este aviso
- * siempre aparece centrado, sin importar en qué parte de la lista se esté.
+ * Diálogo modal centrado para confirmaciones ("¿Seguro que deseas
+ * eliminar...?") o avisos de un solo botón (ver `cancelLabel`).
  *
- * Se usa en vez de la alerta nativa del sistema (Alert.alert) porque esa
- * alerta NO funciona en la versión web de la app; este componente sí
- * funciona igual en celular y en navegador.
- *
- * Cómo se controla: la pantalla que lo usa guarda en su propio estado si el
- * diálogo debe estar visible o no (visible={true/false}), y decide qué pasa
- * al tocar cada botón con onConfirm/onCancel.
- *
- * "destructive" pinta el botón de confirmar en rojo, para acciones que no
- * se pueden deshacer o que conviene remarcar (como cerrar sesión).
+ * A diferencia de FormError, siempre queda visible aunque el usuario esté
+ * desplazado en una lista larga. Es controlado: la pantalla gestiona
+ * `visible` y define la acción de cada botón. Con `destructive`, el botón
+ * de confirmar se muestra en rojo para acciones irreversibles.
  */
 export function ConfirmDialog({
   visible,
@@ -56,7 +44,8 @@ export function ConfirmDialog({
       animationType="fade"
       onRequestClose={closeOnBackdrop}
     >
-      {/* Fondo oscuro semitransparente: tocarlo fuera de la tarjeta cierra igual que el botón de cancelar (o el único botón, si no hay cancelar). */}
+      {/* Tocar fuera de la tarjeta equivale a cancelar o, en un aviso de
+          un solo botón, a confirmar. */}
       <Pressable
         onPress={closeOnBackdrop}
         className="flex-1 items-center justify-center bg-black/50 p-6"

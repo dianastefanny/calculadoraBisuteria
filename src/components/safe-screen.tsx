@@ -5,9 +5,8 @@ import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { CANVAS_BG } from "@/constants/app-theme";
 
-// SafeAreaView de react-native-safe-area-context es un componente de terceros;
-// NativeWind no le añade soporte de `className` automáticamente (a diferencia
-// del SafeAreaView deprecado de react-native core).
+// Habilita className en el SafeAreaView de react-native-safe-area-context:
+// al ser un componente de terceros, NativeWind no lo soporta por defecto.
 cssInterop(SafeAreaView, { className: "style" });
 
 export type SafeScreenProps = {
@@ -19,15 +18,12 @@ export type SafeScreenProps = {
 };
 
 /**
- * Envoltorio que debe usar TODA pantalla nueva de la app. Se encarga de:
- * 1) Pintar el fondo azul de la marca y dejar el espacio correcto para que
- *    el contenido no quede tapado por la barra de estado, el notch del
- *    celular ni los botones de navegación del sistema.
- * 2) Opcionalmente (con scroll={true}) permitir que la pantalla se pueda
- *    desplazar hacia abajo cuando el contenido no cabe completo, como los
- *    formularios largos de registro.
+ * Contenedor base de las pantallas fuera de la navegación por pestañas
+ * (inicio de sesión, registro, recuperación de contraseña).
  *
- * Ejemplo de uso: <SafeScreen><Text>Contenido de la pantalla</Text></SafeScreen>
+ * Aplica el fondo del tema y respeta las áreas seguras del dispositivo
+ * (barra de estado, notch y barra de navegación del sistema). Con `scroll`,
+ * el contenido se desplaza cuando no cabe en pantalla.
  */
 export function SafeScreen({
   children,

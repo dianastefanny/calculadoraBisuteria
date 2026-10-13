@@ -30,7 +30,7 @@ import {
 import { formatAmount, useCurrency } from "@/constants/currency-store";
 import { parseNumberInput } from "@/constants/number-input";
 
-// Forma del material de un diseño, tal como la devuelve client.js.
+// Línea de la receta de un diseño, normalizada por client.js.
 export type ApiDesignMaterial = {
   materialId: string;
   quantity: string;
@@ -38,7 +38,7 @@ export type ApiDesignMaterial = {
   materialUnit: string;
 };
 
-// Forma del diseño tal como lo devuelve src/api/client.js (mapDesignFromApi).
+// Diseño normalizado por client.js (mapDesignFromApi).
 export type ApiDesign = {
   id: string;
   name: string;
@@ -48,17 +48,19 @@ export type ApiDesign = {
   materials: ApiDesignMaterial[];
 };
 
-// Tamaño máximo (ancho) y calidad con que se guarda la foto antes de subirla:
-// 0.85 mantiene la foto nítida (se muestra en grande en la cotización que se
-// comparte) y la deja en unos 300-600 KB, por debajo del límite de 2 MB del
-// backend.
+// Parámetros de compresión previos a la carga. Con 1080 px de ancho y
+// calidad JPEG 0,85 la foto conserva nitidez en la cotización compartida y
+// ronda los 300-600 KB, muy por debajo del límite de 2 MB del backend.
 const PHOTO_MAX_WIDTH = 1080;
 const PHOTO_QUALITY = 0.85;
 
 /**
- * Abre la cámara o la galería con recorte cuadrado y devuelve la ruta local
- * de la foto ya reducida y comprimida en JPEG (lo que también le quita los
- * metadatos EXIF, como la ubicación). Devuelve null si el usuario cancela.
+ * Obtiene una foto de la cámara o de la galería con recorte cuadrado, la
+ * redimensiona y la recodifica en JPEG. Recodificar descarta los metadatos
+ * EXIF (incluida la ubicación GPS).
+ *
+ * @returns Ruta local de la foto procesada, o null si el usuario cancela.
+ * @throws Si se niega el permiso de cámara.
  */
 async function pickDesignPhoto(source: "camera" | "library") {
   if (source === "camera") {
@@ -99,19 +101,19 @@ async function pickDesignPhoto(source: "camera" | "library") {
 export type DesignFormModalProps = {
   visible: boolean;
   onClose: () => void;
-  // Si se pasa un diseño, el modal lo edita; si no, crea uno nuevo.
+  // Con un diseño el formulario funciona en modo edición; sin él, en modo creación.
   design?: ApiDesign | null;
-  // Se llama después de crear/editar con éxito, para recargar la lista.
+  // Se invoca tras guardar con éxito, para que la pantalla recargue la lista.
   onSaved: () => void;
 };
 
 /**
- * Modal para crear o editar un diseño: nombre, descripción y los materiales
- * que usa (con su cantidad) — conectado al backend real
- * (GET/POST/PUT /designs, GET /materials). Los materiales se agregan de a
- * uno: se elige un material ya registrado, se escribe la cantidad y
- * "Agregar" lo suma a la lista de abajo (cada uno se puede quitar antes de
- * guardar). Mismo patrón que MaterialFormModal/PackagingFormModal.
+ * Formulario de creación y edición de diseños: foto opcional, datos de la
+ * pieza y receta de materiales.
+ *
+ * La receta se arma en memoria (material + cantidad) y se envía completa al
+ * guardar. La foto se gestiona en una petición independiente, posterior al
+ * guardado del diseño (ver save).
  */
 export function DesignFormModal({
   visible,
@@ -136,18 +138,18 @@ export function DesignFormModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Foto: "newPhotoUri" es una foto recién elegida (aún sin subir);
-  // "removePhoto" indica que el usuario quitó la foto que ya tenía el diseño.
+  // Cambios de foto pendientes hasta guardar: newPhotoUri es una foto nueva
+  // aún no subida; removePhoto marca que se quitó la foto existente.
   const [newPhotoUri, setNewPhotoUri] = useState<string | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [processingPhoto, setProcessingPhoto] = useState(false);
 
-  // Campos temporales del "agregar material": se limpian después de cada Agregar.
+  // Selección en curso del material a agregar; se reinicia tras cada adición.
   const [pickerMaterialId, setPickerMaterialId] = useState<string | null>(null);
   const [pickerQuantity, setPickerQuantity] = useState("");
 
-  // Cada vez que se abre el modal, carga los materiales del usuario y
-  // precarga los datos del diseño (edición) o limpia el formulario (creación).
+  // Al abrir: carga el inventario de materiales y precarga el diseño en
+  // edición o reinicia el formulario en creación.
   useEffect(() => {
     if (!visible) return;
     setError(null);
@@ -171,8 +173,8 @@ export function DesignFormModal({
     sublabel: `${getUnitLabel(material.unit)} · ${currency.symbol}${formatAmount(material.unitCost, currency.code)} c/u`,
   }));
 
-  // Agrega el material elegido a la lista del diseño; si ya estaba agregado,
-  // actualiza su cantidad en vez de duplicarlo.
+  // Agrega el material a la receta. Si ya estaba, reemplaza su cantidad en
+  // lugar de duplicarlo (el backend rechaza materiales repetidos).
   const addMaterialToDesign = () => {
     if (!pickerMaterialId || !pickerQuantity.trim()) return;
     if (parseNumberInput(pickerQuantity) === null) {
@@ -210,11 +212,13 @@ export function DesignFormModal({
     );
   };
 
-  // Foto que se muestra en la vista previa: la recién elegida o, si no se
-  // quitó, la que ya tenía el diseño.
+  // Vista previa: la foto nueva si la hay; si no, la actual del diseño,
+  // salvo que se haya marcado para quitar.
   const previewUri =
     newPhotoUri ?? (removePhoto ? null : (design?.imageUrl ?? null));
 
+  // Obtiene y procesa la foto; los errores (como un permiso denegado) se
+  // muestran en el formulario.
   const choosePhoto = async (source: "camera" | "library") => {
     setError(null);
     setProcessingPhoto(true);
@@ -246,6 +250,8 @@ export function DesignFormModal({
     setRemovePhoto(true);
   };
 
+  // Guarda el diseño y luego sincroniza la foto (subir la nueva o eliminar
+  // la existente).
   const save = async () => {
     if (!name.trim() || designMaterials.length === 0) {
       setError("Ingresa un nombre y agrega al menos un material.");
@@ -274,9 +280,10 @@ export function DesignFormModal({
       return;
     }
 
-    // La foto va en una petición aparte, después de guardar el diseño. Si
-    // falla, el diseño ya quedó guardado: se avisa y se cierra igual, para
-    // no crear un diseño repetido al volver a tocar "Crear".
+    // La foto requiere el id del diseño, por eso se envía después. Si esta
+    // segunda petición falla, el diseño ya existe: se informa al usuario y se
+    // cierra el formulario de todos modos, para evitar que un reintento cree
+    // un diseño duplicado.
     try {
       if (newPhotoUri) {
         await uploadDesignImage(savedDesignId, newPhotoUri);

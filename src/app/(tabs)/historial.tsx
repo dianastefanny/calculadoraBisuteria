@@ -26,7 +26,7 @@ export type HistoryEntry = {
   id: string;
   pieceName: string;
   pieceReference: string;
-  // Foto del diseño, usada en la tarjeta que se comparte (null si no tiene).
+  // Foto del diseño para la tarjeta compartida; null si no tiene.
   pieceImageUrl: string | null;
   materialNames: string[];
   materialsCost: number;
@@ -37,30 +37,30 @@ export type HistoryEntry = {
   totalCost: number;
   profitMargin: number;
   salePrice: number;
-  // Cuántas piezas se cotizaron de una vez (pedidos grandes).
+  // Piezas iguales incluidas en la cotización.
   quantity: number;
-  // Descuento aplicado sobre el precio de venta, si se usó (null si no).
+  // Porcentaje de descuento aplicado; null si no hubo descuento.
   discountPercentage: number | null;
-  // Precio final ya con el descuento aplicado (igual a salePrice si no hubo descuento).
+  // Precio cobrado al cliente; igual a salePrice cuando no hay descuento.
   finalPrice: number;
-  // true si ya se confirmó la venta de esta pieza — en ese momento se
-  // descontó el stock de materiales y empaque, y no se puede volver a
-  // marcar como vendida ni descontar dos veces.
+  // Venta registrada: el inventario ya se descontó y la acción no puede
+  // repetirse.
   isSold: boolean;
-  // Fecha hasta la que la cotización es válida (5 días desde que se
-  // calculó). El registro en sí sigue en el historial hasta los 30 días,
-  // el backend lo borra solo después de eso.
+  // Fin de la vigencia de la cotización (5 días). Es independiente de la
+  // permanencia del registro, que el backend elimina a los 30 días.
   validUntil: string;
-  // Fecha y hora exactas en que se hizo el cálculo (created_at del backend).
+  // Fecha y hora del cálculo (created_at).
   createdAt: string;
 };
 
-// Compara solo el día de calendario (no la hora exacta): valid_until viene
-// del backend como una fecha pura en UTC (ej. "2026-09-28T00:00:00Z"), así
-// que se compara su parte de fecha (los primeros 10 caracteres, "2026-09-28")
-// contra el día de hoy en la zona horaria del dispositivo. Comparar
-// timestamps completos hacía que la cotización pasara a "Vencida" varias
-// horas antes de medianoche en zonas horarias detrás de UTC (como Colombia).
+/**
+ * Indica si la cotización ya venció, comparando días de calendario y no
+ * instantes. valid_until llega como fecha en UTC ("2026-09-28T00:00:00Z"),
+ * así que se toma su parte de fecha y se compara con la fecha local de hoy
+ * en formato AAAA-MM-DD (que ordena correctamente como texto). Comparar
+ * marcas de tiempo completas haría vencer la cotización horas antes de la
+ * medianoche en zonas detrás de UTC, como Colombia.
+ */
 function isQuoteExpired(validUntil: string) {
   const validDateOnly = validUntil.slice(0, 10);
   const now = new Date();
@@ -68,6 +68,7 @@ function isQuoteExpired(validUntil: string) {
   return todayLocalDateOnly > validDateOnly;
 }
 
+// Fecha y hora del cálculo en la zona horaria del dispositivo.
 function formatCalculatedAt(createdAt: string) {
   return new Date(createdAt).toLocaleString("es-CO", {
     day: "numeric",
@@ -79,8 +80,8 @@ function formatCalculatedAt(createdAt: string) {
 }
 
 function formatValidUntil(value: string) {
-  // timeZone: "UTC" evita que un dispositivo detrás de UTC (como Colombia)
-  // muestre esta fecha como el día anterior (ver isQuoteExpired arriba).
+  // Se formatea en UTC porque es una fecha sin hora: en la zona local, un
+  // dispositivo detrás de UTC la mostraría como el día anterior.
   return new Date(value).toLocaleDateString("es-CO", {
     day: "numeric",
     month: "long",
@@ -90,24 +91,19 @@ function formatValidUntil(value: string) {
 }
 
 /**
- * Pestaña Historial: cálculos de piezas ya realizados, conectada al backend
- * real (GET/DELETE /calculations — cada cálculo ya trae el diseño, los
- * materiales usados y el desglose completo de costos). Cada tarjeta muestra
- * el nombre, si la cotización sigue vigente (5 días) y el mismo desglose
- * que aparece justo al calcular en Cálculos. El backend borra
- * automáticamente los registros con más de 30 días.
+ * Historial de cotizaciones (GET/DELETE /calculations). Cada tarjeta indica
+ * la vigencia, permite desplegar el desglose de costos y ofrece compartir,
+ * eliminar y registrar la venta (que descuenta el inventario).
  *
- * "Compartir" solo comparte el nombre, los materiales usados (sin su costo
- * individual) y el costo total — nunca el margen ni el desglose interno de
- * costos. "Eliminar" pide confirmación con ConfirmDialog, mismo patrón que
- * Materiales/Empaques/Diseños.
+ * Al compartir solo se exponen el nombre, los materiales y el precio; nunca
+ * el margen ni el desglose interno. El backend depura automáticamente las
+ * cotizaciones con más de 30 días.
  */
 export default function Historial() {
   const currency = useCurrency();
   const theme = useThemeColors();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  // Ids de las tarjetas con el desglose de costos abierto — colapsado por
-  // defecto para no ocupar tanto espacio en la lista.
+  // Tarjetas con el desglose desplegado (colapsado por defecto).
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,21 +112,18 @@ export default function Historial() {
   );
   const [markingSoldEntry, setMarkingSoldEntry] =
     useState<HistoryEntry | null>(null);
-  // Error de "marcar como vendida" (ej. falta de stock): se muestra en una
-  // ventana emergente, no en el aviso de arriba de la pantalla, porque el
-  // botón que la dispara puede estar en una tarjeta muy abajo en la lista y
-  // el aviso de arriba quedaría fuera de la vista.
+  // Error al registrar una venta (por ejemplo, stock insuficiente). Se
+  // muestra en un diálogo y no en el aviso superior, que podría quedar fuera
+  // de la vista si la tarjeta está más abajo en la lista.
   const [soldError, setSoldError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  // Entrada que se está compartiendo ahora mismo: se renderiza oculta en
-  // QuoteShareCard (más abajo) para poder capturarla como imagen.
+  // Cotización en proceso de compartir; se renderiza fuera de pantalla en
+  // QuoteShareCard para capturarla como imagen.
   const [sharingEntry, setSharingEntry] = useState<HistoryEntry | null>(null);
   const shareCardRef = useRef<View>(null);
   const { onImagePending, onImageSettled, waitForImage } = useQuoteImageReady();
-  // Solo la primera carga muestra "Cargando historial...". Las siguientes
-  // (cada vez que se vuelve a esta pestaña, ver useFocusEffect abajo) se
-  // actualizan en silencio: la lista vieja se queda visible hasta que llega
-  // la nueva, sin parpadeo.
+  // El indicador de carga solo se muestra la primera vez; en las recargas
+  // la lista anterior permanece visible hasta recibir la nueva.
   const hasLoadedOnce = useRef(false);
 
   const loadHistory = useCallback(async () => {
@@ -146,11 +139,9 @@ export default function Historial() {
     }
   }, []);
 
-  // useFocusEffect (no useEffect) porque las 7 pestañas quedan montadas en
-  // memoria (Tabs de Expo Router): un useEffect normal solo se dispara la
-  // primera vez que abres Historial, y ya no vuelve a llamarse aunque
-  // hagas un cálculo nuevo y regreses aquí. Con useFocusEffect, se vuelve
-  // a cargar cada vez que esta pestaña recibe el foco.
+  // Recarga cada vez que la pestaña recibe el foco, para incluir los
+  // cálculos hechos en Cálculos. Con useEffect solo se cargaría una vez,
+  // porque las pestañas permanecen montadas.
   useFocusEffect(
     useCallback(() => {
       loadHistory();
@@ -175,6 +166,8 @@ export default function Historial() {
     setDeletingEntry(null);
   };
 
+  // Registra la venta en la API (descuenta materiales y empaque) y recarga
+  // la lista. Los rechazos, como el stock insuficiente, se muestran en un diálogo.
   const confirmMarkSold = async () => {
     if (markingSoldEntry) {
       try {
@@ -199,12 +192,8 @@ export default function Historial() {
     });
   };
 
-  // En Web, comparte texto plano directo dentro del propio onPress: la Web
-  // Share API exige que Share.share se llame de forma síncrona dentro del
-  // gesto del usuario, y pasar por sharingEntry + useEffect (para esperar a
-  // que QuoteShareCard se renderice) ya rompe eso. En iOS/Android sí vale la
-  // pena esperar: pone la entrada en sharingEntry para que el useEffect de
-  // abajo la capture como imagen una vez renderizada.
+  // Texto alternativo de la cotización, usado en la web o si falla la
+  // captura de imagen.
   const buildShareText = (entry: HistoryEntry) => {
     const materialsLine =
       entry.materialNames.length > 0
@@ -213,6 +202,10 @@ export default function Historial() {
     return `${entry.pieceName} — Precio de venta: ${currency.symbol}${formatAmount(entry.finalPrice, currency.code)}${materialsLine}`;
   };
 
+  // En la web se comparte texto de inmediato: la Web Share API exige
+  // invocarse de forma síncrona dentro del gesto del usuario, y esperar a
+  // que se renderice la tarjeta lo impediría. En el celular se monta la
+  // tarjeta y el efecto siguiente la captura como imagen.
   const shareEntry = (entry: HistoryEntry) => {
     if (Platform.OS === "web") {
       Share.share({ message: buildShareText(entry) });
@@ -221,6 +214,9 @@ export default function Historial() {
     setSharingEntry(entry);
   };
 
+  // Con la tarjeta ya montada: espera a que cargue la foto, la captura como
+  // PNG y abre el menú nativo de compartir. Ante cualquier fallo, comparte
+  // el texto alternativo.
   useEffect(() => {
     if (!sharingEntry) return;
 
@@ -243,7 +239,7 @@ export default function Historial() {
           return;
         }
       } catch {
-        // Si falla la captura/compartir como imagen, sigue con el texto plano.
+        // Se continúa con el texto alternativo.
       } finally {
         setSharingEntry(null);
       }
@@ -452,9 +448,8 @@ export default function Historial() {
         onConfirm={() => setSoldError(null)}
       />
 
-      {/* Tarjeta con el estilo de la marca, renderizada fuera de pantalla:
-          solo existe para que el useEffect de arriba la capture como
-          imagen al compartir. */}
+      {/* Tarjeta fuera de pantalla, montada solo mientras se comparte
+          para capturarla como imagen. */}
       {sharingEntry && (
         <View
           pointerEvents="none"

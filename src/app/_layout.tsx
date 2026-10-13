@@ -8,23 +8,21 @@ import { useEffect } from "react";
 import { AppColors } from "@/constants/app-theme";
 
 /**
- * Punto de entrada de toda la app. Aquí se declaran todas las pantallas que
- * existen (cada una es un archivo dentro de src/app) y cómo se comportan al
- * pasar de una a otra. En este caso: sin la barra de título de siempre
- * (headerShown: false, porque cada pantalla arma su propio encabezado) y con
- * una transición suave tipo "fundido" (animation: "fade") en vez de deslizar.
+ * Layout raíz: carga los estilos globales, fija el tema inicial y declara
+ * la pila de pantallas de la app (autenticación y la navegación por
+ * pestañas). Las pantallas no usan el encabezado nativo porque cada una
+ * dibuja el suyo, y la transición entre ellas es un fundido.
  */
 export default function RootLayout() {
   const { colorScheme, setColorScheme } = useColorScheme();
 
-  // La app siempre abre en modo oscuro por defecto (el diseño principal de
-  // la marca), sin importar el tema del sistema del celular; desde
-  // Configuraciones se puede cambiar a modo claro para esa sesión.
+  // La app arranca en modo oscuro (tema principal de la marca) sin importar
+  // el tema del sistema; al iniciar sesión se aplica el que el usuario
+  // guardó en su cuenta.
   //
-  // Solo una vez al montar (deps vacías): si "setColorScheme" entrara en la
-  // lista de dependencias, este efecto se repetiría cada vez que cambia de
-  // referencia (por ejemplo, justo al apagar el modo oscuro desde
-  // Configuraciones) y volvería a forzar el modo oscuro de inmediato.
+  // Se ejecuta una sola vez: setColorScheme cambia de referencia cuando el
+  // usuario alterna el tema, y como dependencia volvería a forzar el modo
+  // oscuro en ese mismo momento.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setColorScheme("dark");
@@ -32,18 +30,16 @@ export default function RootLayout() {
 
   return (
     <>
-      {/* Íconos de la barra de estado del celular (hora, batería): claros
-          sobre fondo oscuro, oscuros sobre fondo claro. */}
+      {/* Contraste de los íconos de la barra de estado según el tema. */}
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
 
       <Stack
         screenOptions={{
           headerShown: false,
           animation: "fade",
-          // El contenedor nativo de cada pantalla no tiene color de fondo
-          // propio (solo lo pinta el contenido de React/NativeWind, vía
-          // CANVAS_BG); sin esto, la transición "fade" deja ver un
-          // parpadeo blanco del sistema entre pantalla y pantalla.
+          // Fondo del contenedor nativo de cada pantalla. Sin él, durante el
+          // fundido se ve un destello blanco del sistema, porque el fondo de
+          // la marca solo lo pinta el contenido (CANVAS_BG).
           contentStyle: {
             backgroundColor:
               colorScheme === "dark" ? AppColors.background : AppColors.white,

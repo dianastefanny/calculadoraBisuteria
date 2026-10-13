@@ -5,9 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { INK_TEXT, MUTED_TEXT, useThemeColors } from "@/constants/app-theme";
 
-// Fondo de la barra: blanco en modo claro (ya resalta con la sombra); en
-// modo oscuro usa el mismo tinte turquesa que AppHeader (bg-brand-input),
-// para que no se pierda contra el azul de fondo de la pantalla.
+// En modo oscuro la barra usa el tinte del encabezado para destacarse sobre
+// el fondo azul; en modo claro basta el blanco con sombra.
 const NAV_BG = "bg-white dark:bg-brand-input";
 
 export type TabKey =
@@ -41,12 +40,12 @@ const TABS: TabDef[] = [
 ];
 
 /**
- * Barra de navegación inferior, compartida por las 6 pestañas posteriores al
- * inicio de sesión (dibujada por cada pantalla vía TabScreen; la barra
- * nativa del <Tabs> de (tabs)/_layout.tsx queda oculta). Usa
- * router.navigate para cambiar de pestaña — a diferencia de router.replace,
- * no destruye la pantalla de destino: dentro de un navegador de pestañas,
- * cada una queda montada una sola vez y solo se le cambia la visibilidad.
+ * Barra de navegación inferior de la marca. Reemplaza a la barra nativa del
+ * navegador de pestañas, que se oculta en (tabs)/_layout.tsx.
+ *
+ * Navega con router.navigate y no con router.replace: dentro del navegador
+ * de pestañas, navigate reutiliza la pantalla ya montada en lugar de
+ * recrearla, por lo que conserva su estado.
  */
 export function BottomNav({ active }: BottomNavProps) {
   const insets = useSafeAreaInsets();
@@ -71,11 +70,11 @@ export function BottomNav({ active }: BottomNavProps) {
               size={22}
               color={isActive ? theme.ink : theme.mutedInk}
             />
-            {/* Son 7 pestañas: en un celular angosto a cada una le tocan ~50
-                px. Todas con el mismo tamaño (10 px) y en una sola línea: si
-                un nombre no cabe (ej. "Configuraciones") se corta con "…".
-                No se usa el ajuste automático: achicaba cada nombre distinto
-                y la barra se veía dispareja. */}
+            {/* Con 7 pestañas, cada etiqueta dispone de unos 50 px en un
+                teléfono angosto. Se fija un tamaño único en una sola línea y
+                los nombres que no caben se truncan con "…". Se descartó el
+                ajuste automático de fuente porque reducía cada etiqueta en
+                distinta proporción y la barra quedaba irregular. */}
             <Text
               numberOfLines={1}
               className={`text-[10px] ${

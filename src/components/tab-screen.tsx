@@ -10,17 +10,15 @@ export type TabScreenProps = {
   active: TabKey;
   children: ReactNode;
   scroll?: boolean;
-  // Si se pasa, al deslizar la pantalla hacia abajo desde arriba aparece la
-  // ruedita de carga y se llama a esta función ("deslizar para actualizar").
+  // Habilita "deslizar para actualizar": se invoca al jalar la pantalla
+  // hacia abajo y el indicador de carga se mantiene hasta que se resuelve.
   onRefresh?: () => Promise<void> | void;
 };
 
 /**
- * Estructura compartida por las 6 pantallas posteriores al inicio de sesión:
- * encabezado de marca (AppHeader), contenido propio de cada pantalla y la
- * barra de navegación inferior (BottomNav) con la pestaña activa resaltada.
- *
- * Ejemplo: <TabScreen active="materiales"><Text>Contenido</Text></TabScreen>
+ * Estructura común de las pantallas con pestañas: encabezado de la marca
+ * (AppHeader), contenido desplazable y barra de navegación inferior
+ * (BottomNav) con la pestaña activa resaltada.
  */
 export function TabScreen({
   active,
@@ -43,9 +41,8 @@ export function TabScreen({
 
   return (
     <View className={`flex-1 ${CANVAS_BG}`}>
-      {/* El fondo claro de AppHeader se extiende también detrás de la barra
-          de estado (hora, wifi, batería) para que no quede una franja azul
-          oscura separada arriba del encabezado. */}
+      {/* El fondo del encabezado se extiende bajo la barra de estado para
+          que no quede una franja de otro color sobre él. */}
       <View style={{ paddingTop: insets.top }} className="bg-brand-input">
         <AppHeader />
       </View>

@@ -11,8 +11,8 @@ import {
 
 import { AppColors } from "@/constants/app-theme";
 
-// LinearGradient es un componente de terceros; NativeWind no le añade soporte
-// de `className` automáticamente como sí hace con View/Text/Pressable.
+// Habilita className en LinearGradient: al ser un componente de terceros,
+// NativeWind no lo soporta por defecto.
 cssInterop(LinearGradient, { className: "style" });
 
 export type ButtonProps = {
@@ -22,25 +22,21 @@ export type ButtonProps = {
   icon?: keyof typeof Ionicons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
-  // "sm": versión compacta (menos relleno y letra un poco más pequeña), para
-  // formularios con muchos campos donde el botón normal ocupa demasiado.
+  // "sm": variante compacta (menos relleno y texto más pequeño) para
+  // acciones secundarias dentro de formularios densos.
   size?: "md" | "sm";
   className?: string;
 } & Omit<PressableProps, "onPress" | "style" | "children" | "disabled">;
 
 /**
- * Botón principal reutilizable de la app, con tres estilos:
- * - "primary" (por defecto): degradado turquesa a verde, para la acción
- *   principal de la pantalla (ej. "Iniciar sesión", "Crear cuenta").
- * - "secondary": verde sólido, para acciones secundarias.
- * - "light": fondo blanco con texto azul oscuro e ícono verde, para botones
- *   sobre fondos claros (ej. tarjetas ya aclaradas dentro del cotizador).
+ * Botón de la marca con tres variantes:
+ * - primary: degradado turquesa → verde, para la acción principal.
+ * - secondary: verde sólido, para acciones secundarias.
+ * - light: fondo blanco, para usar sobre superficies de color.
  *
- * También soporta:
- * - icon: muestra un ícono a la izquierda del texto (ej. un candado).
- * - loading: muestra una ruedita girando en vez del texto, útil mientras
- *   se espera la respuesta de una petición al servidor.
- * - disabled: apaga el botón (más transparente) para que no se pueda tocar.
+ * Con `loading` muestra un indicador de actividad en lugar del texto y se
+ * deshabilita, lo que evita envíos duplicados mientras se espera la
+ * respuesta del servidor.
  */
 export function Button({
   label,
@@ -56,7 +52,7 @@ export function Button({
   const isDisabled = disabled || loading;
   const isLight = variant === "light";
   const isSmall = size === "sm";
-  // Relleno interno del botón (el del degradado en el primario).
+  // Relleno interno; en la variante primaria se aplica al degradado.
   const padding = isSmall ? "px-3 py-2" : "p-4";
   const content = loading ? (
     <ActivityIndicator color={isLight ? AppColors.background : AppColors.white} />

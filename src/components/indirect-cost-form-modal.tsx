@@ -19,11 +19,11 @@ import { TextField } from "@/components/text-field";
 import { INK_TEXT, useFieldTintProps } from "@/constants/app-theme";
 import { parseNumberInput } from "@/constants/number-input";
 
-// Opción especial del selector de tipo de costo que abre el mini-formulario
-// de "crear tipo nuevo" en vez de seleccionarla directamente.
+// Identificador de la opción "+ Crear nuevo tipo de costo..." del selector:
+// al elegirla se abre el formulario de tipo nuevo en lugar de seleccionarse.
 const NEW_COST_TYPE_ID = "__new__";
 
-// Forma del costo indirecto tal como lo devuelve client.js (mapIndirectCostFromApi).
+// Costo indirecto normalizado por client.js (mapIndirectCostFromApi).
 export type ApiIndirectCost = {
   id: string;
   costTypeId: string;
@@ -35,18 +35,19 @@ export type ApiIndirectCost = {
 export type IndirectCostFormModalProps = {
   visible: boolean;
   onClose: () => void;
-  // Si se pasa un costo indirecto, el modal lo edita; si no, crea uno nuevo.
+  // Con un costo el formulario funciona en modo edición; sin él, en modo creación.
   indirectCost?: ApiIndirectCost | null;
-  // Se llama después de crear/editar con éxito, para recargar la lista.
+  // Se invoca tras guardar con éxito, para que la pantalla recargue la lista.
   onSaved: () => void;
 };
 
 /**
- * Modal para crear o editar un costo indirecto: tipo de costo, nombre y
- * valor mensual — conectado al backend real
- * (GET/POST/PUT /indirect-costs, GET/POST /cost-types). El usuario puede
- * crear sus propios tipos de costo al vuelo desde el mismo selector (no hay
- * tipos por defecto).
+ * Formulario de creación y edición de costos indirectos: tipo, nombre y
+ * valor mensual.
+ *
+ * Consume POST/PUT /indirect-costs y GET/POST /cost-types. Además de los
+ * tipos creados con la cuenta, el usuario puede registrar uno nuevo desde
+ * el propio selector sin salir del formulario.
  */
 export function IndirectCostFormModal({
   visible,
@@ -66,7 +67,7 @@ export function IndirectCostFormModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Mini-formulario para crear un tipo de costo nuevo desde el mismo selector.
+  // Estado del formulario secundario para crear un tipo de costo.
   const [creatingCostType, setCreatingCostType] = useState(false);
   const newCostTypeField: EditFieldModalField[] = [
     {
@@ -97,6 +98,8 @@ export function IndirectCostFormModal({
     })),
   ];
 
+  // La opción de crear tipo abre el formulario secundario; cualquier otra
+  // se selecciona normalmente.
   const handleSelectCostType = (id: string) => {
     if (id === NEW_COST_TYPE_ID) {
       setCreatingCostType(true);
@@ -105,6 +108,7 @@ export function IndirectCostFormModal({
     setCostTypeId(id);
   };
 
+  // Crea el tipo, lo agrega a las opciones y lo deja seleccionado.
   const saveCostType = async (values: Record<string, string>) => {
     try {
       const created = await createCostType({ name: values.name.trim() });
@@ -116,6 +120,8 @@ export function IndirectCostFormModal({
     }
   };
 
+  // Valida los campos obligatorios y que el valor mensual sea
+  // interpretable antes de enviar.
   const save = async () => {
     if (!costTypeId || !name.trim() || !monthlyAmount) {
       setError("Completa el tipo de costo, el nombre y el valor mensual.");

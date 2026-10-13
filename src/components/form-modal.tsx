@@ -9,29 +9,27 @@ export type FormModalProps = {
   visible: boolean;
   onClose: () => void;
   title: string;
-  // Texto del botón principal (ej. "Crear", "Guardar cambios").
+  // Texto de la acción principal ("Crear", "Guardar cambios"...).
   submitLabel: string;
   onSubmit: () => void;
   submitting?: boolean;
-  // Campos del formulario (se desplazan si no caben).
+  // Contenido desplazable del formulario.
   children: ReactNode;
-  // Otras ventanas que se abren desde este formulario (ej. "crear tipo
-  // nuevo"); van dentro del mismo Modal para quedar por encima.
+  // Modales secundarios abiertos desde el formulario (por ejemplo, crear un
+  // tipo nuevo); se renderizan dentro del mismo Modal para quedar encima.
   after?: ReactNode;
 };
 
 /**
- * Ventana base de TODOS los formularios (material, empaque, diseño, costo
- * indirecto, prestación y los de editar un campo). Reúne en un solo lugar
- * las reglas para que ningún formulario se vea mal en un celular pequeño:
+ * Contenedor modal común a todos los formularios de la app. Centraliza las
+ * reglas de presentación para pantallas pequeñas:
  *
- * - Altura máxima del 92 % de la pantalla: si los campos no caben, se
- *   desplazan por dentro y el título y los botones siguen visibles.
- * - El fondo oscuro es una capa aparte (tocarlo cierra el formulario); la
- *   tarjeta no va dentro de un Pressable, que le "robaba" el toque al
- *   ScrollView y hacía que la lista se trabara al desplazarla.
- * - Los TextField y SelectField de adentro se ven compactos
- *   automáticamente (FieldDensityContext).
+ * - Altura máxima del 92 % de la pantalla: el contenido se desplaza y el
+ *   título y las acciones permanecen visibles.
+ * - El fondo es una capa independiente que cierra el formulario al tocarla.
+ *   La tarjeta no se anida en un Pressable porque competiría con el
+ *   ScrollView por el gesto y el desplazamiento se trabaría.
+ * - Provee la densidad compacta a los campos (FieldDensityContext).
  */
 export function FormModal({
   visible,
@@ -63,7 +61,7 @@ export function FormModal({
             <Pressable onPress={onClose} hitSlop={8}>
               <Text className={`font-bold ${MUTED_TEXT}`}>Cancelar</Text>
             </Pressable>
-            {/* "shrink": con un texto largo el botón se ajusta y no empuja
+            {/* shrink permite que un texto largo se ajuste sin desplazar
                 "Cancelar" fuera de la tarjeta. */}
             <Button
               label={submitLabel}

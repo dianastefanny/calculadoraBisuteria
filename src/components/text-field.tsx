@@ -23,12 +23,12 @@ export type TextFieldProps = {
   className?: string;
   inputClassName?: string;
   placeholderColor?: string;
-  // Color de texto explícito (style, no className): algunos dispositivos no
-  // aplican de forma confiable un "text-*" de inputClassName por encima del
-  // "text-white" por defecto, dejando el texto invisible al escribir.
+  // Color del texto vía style y no vía className: en algunos dispositivos la
+  // clase text-* no prevalece de forma fiable y el texto escrito queda
+  // invisible.
   inputStyle?: TextStyle;
-  // Versión compacta (menos alto). Si no se indica, es compacta solo dentro
-  // de un FormModal (ver field-density.ts).
+  // Fuerza la variante compacta. Si se omite, se hereda de FieldDensityContext
+  // (compacta dentro de un FormModal, normal en el resto).
   compact?: boolean;
 } & Omit<
   TextInputProps,
@@ -36,14 +36,9 @@ export type TextFieldProps = {
 >;
 
 /**
- * Campo de texto reutilizable para todos los formularios de la app (correo,
- * contraseña, nombre, etc.). Incluye:
- * - Una etiqueta arriba (label) y, si algo está mal, un mensaje de error rojo abajo.
- * - Un ícono opcional a la izquierda (por ejemplo, un sobre para el correo).
- * - Si es un campo de contraseña (secureTextEntry), agrega automáticamente
- *   un ojito a la derecha para mostrar/ocultar lo que se escribió.
- *
- * Ejemplo: <TextField label="Correo" value={email} onChangeText={setEmail} icon="mail-outline" />
+ * Campo de texto base de todos los formularios: etiqueta opcional, ícono a
+ * la izquierda, mensaje de error y, en campos de contraseña, un control
+ * para mostrar u ocultar el valor.
  */
 export function TextField({
   label,
@@ -61,7 +56,7 @@ export function TextField({
   ...inputProps
 }: TextFieldProps) {
   const compact = useCompactField(compactProp);
-  // Mientras "hidden" sea true, la contraseña se ve como puntos; el ojito la cambia.
+  // Visibilidad de la contraseña; solo aplica cuando secureTextEntry es true.
   const [hidden, setHidden] = useState(secureTextEntry);
   const hasError = Boolean(error);
   const theme = useThemeColors();
@@ -90,7 +85,7 @@ export function TextField({
           {...inputProps}
         />
         {secureTextEntry && (
-          // Botón del ojito: alterna entre mostrar y ocultar la contraseña escrita.
+          // Alterna entre mostrar y ocultar la contraseña.
           <Pressable
             onPress={() => setHidden((h) => !h)}
             className="absolute right-3"

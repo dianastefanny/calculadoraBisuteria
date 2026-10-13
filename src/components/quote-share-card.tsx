@@ -4,41 +4,45 @@ import { Image, Text, View } from "react-native";
 
 import { AppColors } from "@/constants/app-theme";
 
-// Máximo que se espera a que cargue la foto antes de capturar la tarjeta: si
-// el internet está lento, se comparte igual (sin foto) en vez de quedarse
-// colgado.
+// Tiempo máximo de espera por la foto antes de capturar la tarjeta. Si se
+// agota (por ejemplo, con una conexión lenta), se comparte sin foto en lugar
+// de bloquear la acción.
 const IMAGE_WAIT_TIMEOUT_MS = 5000;
 
 /**
- * La tarjeta se captura como imagen, así que la foto del diseño (que viene
- * del servidor) tiene que estar cargada antes de la captura; si no, saldría
- * un hueco vacío. La tarjeta avisa con onImageSettled cuando la foto terminó
- * de cargar (o falló), y la pantalla que comparte llama a
- * waitForImage(url) antes de captureRef.
+ * Sincroniza la captura de la tarjeta con la carga de la foto remota.
+ *
+ * La tarjeta se convierte en imagen con captureRef, de modo que la foto debe
+ * estar descargada y pintada antes de capturarla. La tarjeta notifica con
+ * onImagePending / onImageSettled y la pantalla espera con waitForImage(url)
+ * antes de capturar.
  */
 export function useQuoteImageReady() {
   const settledUrlRef = useRef<string | null>(null);
   const waitersRef = useRef<(() => void)[]>([]);
 
-  // La tarjeta lo llama al montarse o al cambiar de foto: aunque sea la
-  // misma URL de antes (ej. compartir dos veces la misma entrada del
-  // historial), es una imagen nueva que todavía no se ha pintado.
+  // Se invoca al montar la tarjeta o cambiar de foto. Reinicia el estado
+  // incluso con la misma URL: una tarjeta recién montada aún no ha pintado
+  // la imagen, aunque esta ya se hubiera cargado antes.
   const onImagePending = useCallback(() => {
     settledUrlRef.current = null;
   }, []);
 
+  // Marca la foto como resuelta (cargada o con error) y libera las esperas.
   const onImageSettled = useCallback((url: string) => {
     settledUrlRef.current = url;
     waitersRef.current.splice(0).forEach((resolve) => resolve());
   }, []);
 
+  // Resuelve de inmediato si no hay foto o ya está lista; si no, al cargar
+  // la imagen o al agotarse IMAGE_WAIT_TIMEOUT_MS, lo que ocurra primero.
   const waitForImage = useCallback((url: string | null | undefined) => {
     if (!url || settledUrlRef.current === url) return Promise.resolve();
     return new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, IMAGE_WAIT_TIMEOUT_MS);
       waitersRef.current.push(() => {
         clearTimeout(timer);
-        // Un instante extra para que la foto ya cargada alcance a pintarse.
+        // Margen breve para que el cuadro con la foto llegue a pintarse.
         setTimeout(resolve, 100);
       });
     });
@@ -49,36 +53,31 @@ export function useQuoteImageReady() {
 
 export type QuoteShareCardProps = {
   pieceName: string;
-  // Foto del diseño (opcional); si no hay, la tarjeta se ve como antes.
+  // Foto del diseño; sin ella, la tarjeta omite el espacio de la imagen.
   imageUrl?: string | null;
   onImagePending?: () => void;
   onImageSettled?: (url: string) => void;
-  // Solo los nombres de los materiales — nunca su costo individual.
+  // Solo nombres: los costos internos nunca se comparten con el cliente.
   materialNames?: string[];
-  // Precio de venta sugerido (costo total ya repartido con el margen de
-  // ganancia), ya formateado con separador de miles (ver formatAmount en
-  // currency-store.ts) — este componente no sabe qué moneda está activa.
+  // Precio ya formateado por la pantalla (formatAmount); el componente no
+  // conoce la moneda activa.
   salePrice: string;
   currencySymbol: string;
-  // Fecha y hora en que se calculó esta pieza (created_at del backend), y la
-  // fecha hasta la que sigue siendo válida (valid_until = fecha de cálculo +
-  // 5 días, el mismo dato que ya usa Historial para marcar
-  // "Vigente"/"Vencida"). Ambas ya formateadas por la pantalla que use este
-  // componente, y no cambian sin importar cuándo o cuántas veces se comparta.
+  // Fecha del cálculo y fin de su vigencia (valid_until, 5 días), ya
+  // formateadas. Provienen del cálculo guardado, por lo que no cambian
+  // aunque la cotización se comparta varias veces.
   calculatedAt: string;
   validUntil: string;
 };
 
 /**
- * Tarjeta con el estilo de la marca (degradado turquesa → verde, logo),
- * pensada para renderizarse fuera de pantalla y capturarse como imagen con
- * react-native-view-shot al compartir una cotización desde calculos.tsx o
- * historial.tsx. Muestra la foto del diseño (si tiene), el nombre de la
- * pieza, los materiales usados (solo el nombre, nunca su costo individual)
- * y el precio de venta sugerido —
- * nunca el costo interno ni el desglose de costos, mismo criterio que el
- * resto de la app: lo que se comparte es lo que se le cobraría al cliente,
- * no cuánto cuesta producirlo.
+ * Tarjeta de cotización para compartir con el cliente. Se renderiza fuera de
+ * pantalla y se captura como imagen con react-native-view-shot desde
+ * Cálculos e Historial.
+ *
+ * Incluye la foto del diseño, el nombre de la pieza, los materiales y el
+ * precio de venta. Por diseño nunca expone costos internos ni el desglose:
+ * se comparte lo que se cobra, no lo que cuesta producir.
  */
 export const QuoteShareCard = forwardRef<View, QuoteShareCardProps>(
   function QuoteShareCard(
@@ -95,8 +94,8 @@ export const QuoteShareCard = forwardRef<View, QuoteShareCardProps>(
     },
     ref,
   ) {
-    // Los efectos del hijo corren antes que los de la pantalla, así que esto
-    // ya se marcó como pendiente cuando la pantalla llama a waitForImage.
+    // Los efectos del hijo se ejecutan antes que los del padre: la foto ya
+    // figura como pendiente cuando la pantalla invoca waitForImage.
     useEffect(() => {
       if (imageUrl) onImagePending?.();
     }, [imageUrl, onImagePending]);
@@ -135,15 +134,13 @@ export const QuoteShareCard = forwardRef<View, QuoteShareCardProps>(
               padding: 20,
             }}
           >
-            {/* Image de react-native (no expo-image), igual que el logo:
-                es la que react-native-view-shot captura sin problemas.
-                - fadeDuration={0}: en Android la foto aparece con un fundido
-                  de 300 ms; si se captura a mitad del fundido sale
-                  semitransparente sobre el degradado (opaca y verdosa).
-                - resizeMethod="scale": evita que Android la decodifique en
-                  menor resolución para ahorrar memoria (se veía borrosa).
-                - 160 px centrada y no a todo el ancho, para que la tarjeta
-                  no quede casi del alto de la pantalla. */}
+            {/* Se usa Image de react-native (no expo-image) porque es la que
+                react-native-view-shot captura de forma fiable.
+                - fadeDuration={0}: Android aplica un fundido de 300 ms; una
+                  captura durante el fundido deja la foto semitransparente.
+                - resizeMethod="scale": evita que Android la decodifique a
+                  menor resolución y salga borrosa.
+                - Tamaño fijo de 160 px para contener la altura de la tarjeta. */}
             {!!imageUrl && (
               <Image
                 source={{ uri: imageUrl }}

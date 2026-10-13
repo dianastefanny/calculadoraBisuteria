@@ -15,7 +15,7 @@ import { TextField } from "@/components/text-field";
 import { INK_TEXT, useFieldTintProps } from "@/constants/app-theme";
 import { parseNumberInput } from "@/constants/number-input";
 
-// Forma del material tal como lo devuelve src/api/client.js (mapMaterialFromApi).
+// Material normalizado por client.js (mapMaterialFromApi).
 export type ApiMaterial = {
   id: string;
   categoryId: string;
@@ -29,10 +29,9 @@ export type ApiMaterial = {
 export type MaterialFormModalProps = {
   visible: boolean;
   onClose: () => void;
-  // Si se pasa un material, el modal edita ese material; si no, crea uno nuevo.
+  // Con un material el formulario funciona en modo edición; sin él, en modo creación.
   material?: ApiMaterial | null;
-  // Se llama después de crear/editar con éxito, para que la pantalla
-  // recargue la lista de materiales desde el backend.
+  // Se invoca tras guardar con éxito, para que la pantalla recargue la lista.
   onSaved: () => void;
 };
 
@@ -42,11 +41,11 @@ const UNIT_OPTIONS = MATERIAL_UNIT_OPTIONS.map((option) => ({
 }));
 
 /**
- * Modal para crear o editar un material: categoría, nombre, unidad de
- * medida, costo unitario y stock/cantidad — conectado al backend real
- * (GET/POST/PUT /materials, GET /material-categories).
- * Un solo modal para crear y editar (sin material = crear, con material =
- * editar), sin pantalla aparte para cada caso.
+ * Formulario de creación y edición de materiales: categoría, nombre, unidad
+ * de medida, costo unitario y stock.
+ *
+ * Consume POST/PUT /materials y carga las categorías del usuario desde
+ * GET /material-categories cada vez que se abre.
  */
 export function MaterialFormModal({
   visible,
@@ -66,8 +65,8 @@ export function MaterialFormModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Cada vez que se abre el modal, carga las categorías del usuario y
-  // precarga los datos del material (edición) o limpia el formulario (creación).
+  // Al abrir: carga las categorías y precarga el material en edición o
+  // reinicia el formulario en creación.
   useEffect(() => {
     if (!visible) return;
     setError(null);
@@ -87,6 +86,9 @@ export function MaterialFormModal({
     label: category.name,
   }));
 
+  // Valida los campos obligatorios y que los valores numéricos sean
+  // interpretables antes de enviar; los errores del backend se muestran en
+  // el mismo formulario.
   const save = async () => {
     if (!categoryId || !name.trim() || !unit || !unitCost) {
       setError("Completa categoría, nombre, unidad y costo unitario.");

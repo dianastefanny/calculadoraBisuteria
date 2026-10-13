@@ -14,25 +14,23 @@ import { INK_TEXT } from "@/constants/app-theme";
 import { setCurrency } from "@/constants/currency-store";
 
 /**
- * Pantalla de inicio de sesión, conectada al backend de Laravel.
+ * Inicio de sesión. Tras autenticar, restaura las preferencias guardadas en
+ * la cuenta (tema y moneda) y navega a Inicio.
  */
 export default function Login() {
-  // "notice" es un mensaje opcional que llega desde otra pantalla (por
-  // ejemplo, desde "Recuperar contraseña" al terminar de cambiarla, o desde
-  // "Registro" al crear la cuenta), para avisar aquí que todo salió bien.
+  // Mensaje de confirmación enviado por otra pantalla como parámetro de ruta
+  // (registro completado, contraseña restablecida).
   const { notice } = useLocalSearchParams<{ notice?: string }>();
 
-  // Lo que el usuario va escribiendo en cada campo.
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  // Mensaje de error a mostrar arriba del formulario (null = sin error).
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { setColorScheme } = useColorScheme();
 
-  // Se ejecuta al tocar el botón "Iniciar sesión" y valida el formulario.
+  // Valida que no haya campos vacíos, autentica contra la API y guarda el
+  // token (loginUser). Los errores de credenciales se muestran en el formulario.
   const submit = async () => {
-    // Paso 1: no dejar enviar el formulario con campos vacíos.
     if (!email.trim() || !password) {
       setError("Por favor, ingresa tu correo electrónico y contraseña.");
       return;
@@ -43,9 +41,9 @@ export default function Login() {
     try {
       await loginUser({ email: email.trim(), password });
 
-      // Aplica el modo claro/oscuro y la moneda que el usuario dejó
-      // guardados en su cuenta la última vez. Si falla, no bloquea el
-      // inicio de sesión — simplemente se queda con lo que ya estaba activo.
+      // Restaura el tema y la moneda guardados en la cuenta. Es un paso no
+      // crítico: si falla, el inicio de sesión continúa con los valores
+      // activos.
       try {
         const configuration = await fetchConfiguration();
         if (configuration.theme === "dark" || configuration.theme === "light") {
@@ -59,7 +57,7 @@ export default function Login() {
           setCurrency(configuration.currency);
         }
       } catch {
-        // Ignorar: el tema y la moneda no son críticos para poder entrar a la app.
+        // Se ignora deliberadamente (ver comentario anterior).
       }
 
       router.replace("/inicio");
@@ -80,9 +78,8 @@ export default function Login() {
         Ingresa tus credenciales para continuar
       </Text>
 
-      {/* Aviso de error de credenciales (si lo hay). */}
       <FormError message={error} />
-      {/* Aviso de éxito que llega desde otra pantalla (solo si no hay un error más urgente que mostrar). */}
+      {/* El aviso de éxito se oculta mientras haya un error que mostrar. */}
       {!error && <FormError variant="success" message={notice} />}
 
       <TextField

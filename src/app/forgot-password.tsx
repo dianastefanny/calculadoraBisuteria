@@ -18,19 +18,14 @@ import { INK_TEXT } from "@/constants/app-theme";
 type Step = "email" | "code" | "reset";
 
 /**
- * Recuperación de contraseña, en tres pasos dentro de la misma pantalla:
+ * Recuperación de contraseña en tres pasos dentro de una misma pantalla,
+ * controlados por el estado `step`:
  *
- * Paso 1 — Enviar código: el usuario escribe su correo. Por seguridad, el
- * backend nunca revela si la cuenta existe o no — solo envía el código si
- * existe, y siempre responde el mismo mensaje genérico.
- *
- * Paso 2 — Verificar código: valida el código de 6 dígitos enviado al
- * correo contra el backend.
- *
- * Paso 3 — Nueva contraseña: guarda la nueva contraseña usando el mismo
- * código ya verificado, y regresa al login.
- *
- * "step" decide en cuál de los tres pasos está la pantalla en cada momento.
+ * 1. email: solicita el código. La API responde igual exista o no la
+ *    cuenta, para no revelar qué correos están registrados.
+ * 2. code: verifica el código de 6 dígitos recibido por correo.
+ * 3. reset: fija la contraseña nueva con el mismo código y regresa al
+ *    inicio de sesión.
  */
 export default function ForgotPassword() {
   const [step, setStep] = useState<Step>("email");
@@ -41,7 +36,7 @@ export default function ForgotPassword() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Paso 1: se ejecuta al tocar "Enviar código".
+  // Paso 1: solicita el envío del código al correo.
   const search = async () => {
     if (!email.trim()) {
       setError("Ingresa tu correo electrónico.");
@@ -52,7 +47,7 @@ export default function ForgotPassword() {
     setSubmitting(true);
     try {
       await forgotPassword({ email: email.trim() });
-      setStep("code"); // Avanza al paso 2 (verificar código).
+      setStep("code");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -60,7 +55,7 @@ export default function ForgotPassword() {
     }
   };
 
-  // Paso 2: se ejecuta al tocar "Verificar código".
+  // Paso 2: valida el código antes de habilitar el cambio de contraseña.
   const verifyCode = async () => {
     if (!code.trim()) {
       setError("Ingresa el código que enviamos a tu correo.");
@@ -71,7 +66,7 @@ export default function ForgotPassword() {
     setSubmitting(true);
     try {
       await verifyResetCode({ email: email.trim(), code: code.trim() });
-      setStep("reset"); // Avanza al paso 3 (nueva contraseña).
+      setStep("reset");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -79,7 +74,8 @@ export default function ForgotPassword() {
     }
   };
 
-  // Paso 3: se ejecuta al tocar "Guardar Nueva Contraseña".
+  // Paso 3: aplica la contraseña nueva y vuelve al inicio de sesión con un
+  // mensaje de confirmación.
   const save = async () => {
     if (!newPassword || !confirmPassword) {
       setError("Completa los dos campos de contraseña.");
@@ -138,7 +134,8 @@ export default function ForgotPassword() {
         />
       )}
 
-      {/* Una vez que se avanza de paso, el correo queda fijo (editable solo en el paso 1). */}
+      {/* El correo solo es editable en el primer paso: los siguientes
+          dependen del código emitido para esa dirección. */}
       <TextField
         label="Correo electrónico"
         value={email}

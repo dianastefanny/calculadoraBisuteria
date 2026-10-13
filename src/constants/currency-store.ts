@@ -1,19 +1,15 @@
 import { useSyncExternalStore } from "react";
 
 // -----------------------------------------------------------------------
-// Moneda seleccionada globalmente (selector "COP$/USD$/EUR€" del encabezado),
-// compartida por toda la app mediante un store externo (useSyncExternalStore),
-// para que cualquier pantalla que muestre un precio use siempre la moneda
-// activa y se actualice al instante, sin esperar a remontarse.
+// Moneda activa de la app, compartida mediante un store externo leído con
+// useSyncExternalStore: todas las pantallas que muestran montos se
+// actualizan en cuanto cambia, sin necesidad de un proveedor de contexto.
 //
-// La moneda elegida se guarda en la cuenta del usuario (configuration.currency
-// en el backend, ver AppHeader) y se restaura al iniciar sesión (ver
-// login.tsx) — mismo mecanismo que el tema claro/oscuro.
+// Se persiste en la cuenta (configuration.currency, ver AppHeader) y se
+// restaura al iniciar sesión (ver login.tsx).
 //
-// Importante: como todavía no hay tasas de cambio reales, esto solo cambia el
-// símbolo/código que se muestra junto a los montos — NO convierte los
-// números (eso requeriría tasas de cambio reales que debe entregar el
-// backend).
+// La moneda define la unidad en que el usuario registra y lee sus valores:
+// no se realiza conversión cambiaria, solo cambian el símbolo y el formato.
 // -----------------------------------------------------------------------
 
 export type CurrencyCode = "COP" | "USD" | "EUR";
@@ -55,7 +51,7 @@ export function setCurrency(code: CurrencyCode) {
   notify();
 }
 
-/** Lee la moneda activa y hace que el componente se vuelva a renderizar cuando cambie. */
+/** Devuelve la moneda activa y suscribe el componente a sus cambios. */
 export function useCurrency() {
   return useSyncExternalStore(subscribe, getCurrentCurrencyOption);
 }
@@ -67,10 +63,9 @@ const LOCALE_BY_CURRENCY: Record<CurrencyCode, string> = {
 };
 
 /**
- * Formatea un monto con separador de miles al estilo de la moneda activa
- * (ej. 2500 → "2.500" en pesos colombianos). Los pesos no muestran
- * decimales (no se usan centavos en la práctica); dólares y euros sí
- * muestran los 2 decimales habituales.
+ * Formatea un monto con las convenciones locales de la moneda (separadores
+ * de miles y decimales). Los pesos se muestran sin decimales, ya que los
+ * centavos no se usan en la práctica; dólares y euros, con dos.
  */
 export function formatAmount(
   value: number | string,

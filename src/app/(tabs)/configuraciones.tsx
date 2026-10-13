@@ -62,24 +62,25 @@ const SETTINGS_ROW_KEYS: EditableRowKey[] = [
 ];
 
 /**
- * Pestaña Configuraciones: datos de la cuenta del usuario,
- * cambio de contraseña, apariencia (modo oscuro/claro) y preferencias de
- * cálculo. Todo conectado al backend real: perfil y contraseña vía
- * GET/PUT /me y PUT /password; preferencias de cálculo vía
- * GET/PUT /configuration.
+ * Configuración de la cuenta, organizada en secciones independientes:
+ * - Datos de la cuenta y seguridad (GET/PUT /me, PUT /password).
+ * - Apariencia: tema claro u oscuro.
+ * - Preferencias de cálculo (GET/PUT /configuration).
+ * - Costos indirectos y prestaciones legales (CRUD propio de cada uno).
+ *
+ * Cada sección se carga por separado, de modo que un error en una no
+ * impide usar las demás.
  */
 export default function Configuraciones() {
   const theme = useThemeColors();
   const currency = useCurrency();
-  // Modo oscuro/claro: usa el controlador de NativeWind (mismo mecanismo
-  // que activa las clases "dark:" en toda la app). El valor elegido también
-  // se guarda en el backend (campo "theme" de /configuration) para que la
-  // próxima vez que el usuario inicie sesión se le aplique automáticamente.
+  // Tema activo según NativeWind (controla las variantes dark: de toda la
+  // app). La elección se persiste en configuration.theme y se restaura al
+  // iniciar sesión.
   const { colorScheme, setColorScheme } = useColorScheme();
   const isDarkMode = colorScheme === "dark";
 
-  // Datos de la cuenta. Cada fila se edita aparte: tocarla abre
-  // EditFieldModal solo con lo suyo.
+  // Datos de la cuenta; cada fila se edita en su propio EditFieldModal.
   const [name, setName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -87,9 +88,8 @@ export default function Configuraciones() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
 
-  // Los "...Loading" de esta pantalla arrancan en true y no se vuelven a
-  // activar: solo la primera carga muestra "Cargando..."; al deslizar para
-  // actualizar (o después de guardar) se recarga en silencio, sin parpadeo.
+  // Los estados *Loading inician en true y no vuelven a activarse: solo la
+  // carga inicial muestra el indicador; las recargas son silenciosas.
   const loadProfile = useCallback(async () => {
     try {
       const profile = await fetchMe();
@@ -109,8 +109,8 @@ export default function Configuraciones() {
     loadProfile();
   }, [loadProfile]);
 
-  // Guarda un cambio de perfil en el backend y actualiza los 4 campos con
-  // la respuesta real, sin importar cuál fila se haya editado.
+  // Envía el cambio de perfil y sincroniza todos los campos con la respuesta
+  // de la API, que se toma como fuente de verdad.
   const saveProfile = async (
     overrides: Partial<{
       name: string;
@@ -136,12 +136,12 @@ export default function Configuraciones() {
     }
   };
 
-  // Preferencias de cálculo: estos campos son justo los que usa el
-  // backend para calcular labor_cost e indirect_cost en Cálculos.
+  // Preferencias de cálculo: base del costo de mano de obra, prestaciones
+  // y costos indirectos en CalculationController.
   const [monthlySalary, setMonthlySalary] = useState("0");
   const [monthlyProductiveHours, setMonthlyProductiveHours] = useState("0");
-  // Opcional ("" = no configurado): si se llena, los costos indirectos se
-  // reparten por pieza en vez de por minuto de mano de obra.
+  // Opcional ("" = sin configurar). Con valor, los costos indirectos se
+  // reparten por pieza; sin él, por minuto de mano de obra.
   const [monthlyProduction, setMonthlyProduction] = useState("");
   const [defaultMargin, setDefaultMargin] = useState("0");
   const [configLoading, setConfigLoading] = useState(true);
@@ -166,9 +166,8 @@ export default function Configuraciones() {
     loadConfig();
   }, [loadConfig]);
 
-  // Guarda un cambio de configuración en el backend y actualiza los campos
-  // con la respuesta real (fuente de verdad), sin importar cuál fila se
-  // haya editado.
+  // Envía la configuración completa (los valores actuales más el campo
+  // modificado) y sincroniza el estado con la respuesta de la API.
   const saveConfig = async (
     overrides: Partial<{
       monthlySalary: string;
@@ -197,8 +196,7 @@ export default function Configuraciones() {
     }
   };
 
-  // Costos indirectos: lista directamente aquí (no en pantalla aparte) para
-  // que agregar uno solo tome un paso, igual que las demás preferencias.
+  // Costos indirectos, gestionados directamente en esta pantalla.
   const [indirectCosts, setIndirectCosts] = useState<ApiIndirectCost[]>([]);
   const [indirectCostsLoading, setIndirectCostsLoading] = useState(true);
   const [indirectCostsError, setIndirectCostsError] = useState<string | null>(
@@ -248,10 +246,9 @@ export default function Configuraciones() {
     setDeletingIndirectCost(null);
   };
 
-  // Prestaciones legales: las 5 legales vienen sembradas por defecto en la
-  // cuenta (ARL, salud, pensión, etc.), pero el usuario puede agregar otras,
-  // editarlas o eliminarlas cuando quiera. Se activan o no como grupo desde
-  // el interruptor "Incluir prestaciones legales" que ya existe en Cálculos.
+  // Prestaciones legales. La cuenta se crea con cinco por defecto (ARL,
+  // vacaciones, cesantías, salud y pensión) que pueden editarse, eliminarse
+  // o complementarse. En Cálculos se incluyen o excluyen como grupo.
   const [benefits, setBenefits] = useState<ApiBenefit[]>([]);
   const [benefitsLoading, setBenefitsLoading] = useState(true);
   const [benefitsError, setBenefitsError] = useState<string | null>(null);
@@ -302,6 +299,10 @@ export default function Configuraciones() {
 
   const [editingRow, setEditingRow] = useState<EditableRowKey | null>(null);
 
+  // Definición declarativa de las filas editables (datos de la cuenta y
+  // preferencias de cálculo): etiqueta, valor mostrado, campos del
+  // formulario, validación y acción de guardado. Una sola instancia de
+  // EditFieldModal se configura según la fila seleccionada.
   const editableRows: Record<
     EditableRowKey,
     {
@@ -353,7 +354,7 @@ export default function Configuraciones() {
           keyboardType: "phone-pad",
         },
       ],
-      // El teléfono es opcional, por eso solo se valida si se escribió algo.
+      // Opcional: el formato solo se valida si se ingresó un valor.
       validate: (v) =>
         v.phone.trim() && !PHONE_REGEX.test(v.phone.trim())
           ? "Ingresa un número de teléfono válido."
@@ -464,8 +465,7 @@ export default function Configuraciones() {
   };
   const activeRow = editingRow ? editableRows[editingRow] : null;
 
-  // Cambio de contraseña: también se edita en un modal aparte, sin mostrar
-  // los campos siempre abiertos en la pantalla.
+  // Cambio de contraseña, en su propio formulario modal.
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -509,7 +509,7 @@ export default function Configuraciones() {
     if (v.newPassword !== v.confirmNewPassword) {
       return "Las contraseñas ingresadas no coinciden.";
     }
-    // La contraseña actual la valida el backend (Hash::check contra la real).
+    // La contraseña actual solo puede verificarla el backend.
     return null;
   };
 
@@ -528,7 +528,7 @@ export default function Configuraciones() {
     }
   };
 
-  // Iniciales para el círculo de "Datos de la cuenta" (ej. "Ana" + "Pérez" → "AP").
+  // Iniciales del avatar de la sección de cuenta ("Ana Pérez" → "AP").
   const initials =
     `${name.trim().charAt(0)}${lastName.trim().charAt(0)}`.toUpperCase();
 
@@ -553,7 +553,7 @@ export default function Configuraciones() {
     );
   };
 
-  // Deslizar hacia abajo: recarga las cuatro secciones a la vez.
+  // Deslizar para actualizar: recarga las cuatro secciones en paralelo.
   const refreshAll = async () => {
     await Promise.all([
       loadProfile(),
@@ -637,9 +637,8 @@ export default function Configuraciones() {
             value={isDarkMode}
             onValueChange={(value) => {
               const nextTheme = value ? "dark" : "light";
-              // Cambia el tema al instante (sin esperar al servidor) y
-              // guarda la elección en la cuenta para la próxima vez que
-              // inicie sesión.
+              // Actualización optimista: el tema cambia de inmediato y se
+              // persiste en la cuenta en segundo plano.
               setColorScheme(nextTheme);
               saveConfig({ theme: nextTheme });
             }}

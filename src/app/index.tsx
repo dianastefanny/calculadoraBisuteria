@@ -1,9 +1,8 @@
 import { Redirect } from "expo-router";
 
 /**
- * Esta pantalla no se ve nunca: es la dirección "raíz" de la app (la primera
- * que se abre) y su único trabajo es mandar automáticamente al usuario a la
- * pantalla de inicio de sesión.
+ * Ruta raíz de la app. No renderiza contenido propio: redirige de inmediato
+ * al inicio de sesión, que es el punto de entrada de toda sesión.
  */
 export default function Index() {
   return <Redirect href="/login" />;

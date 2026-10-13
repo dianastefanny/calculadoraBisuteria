@@ -7,9 +7,8 @@ export type BrandHeaderProps = {
 };
 
 /**
- * Encabezado con el logo y el nombre "CUENTA CUENTAS". Se usa arriba del
- * formulario de inicio de sesión (y se puede reutilizar en cualquier otra
- * pantalla que necesite mostrar la marca).
+ * Encabezado de marca de la pantalla de inicio de sesión: logo animado y
+ * nombre de la aplicación.
  */
 export function BrandHeader({
   title = "CUENTA CUENTAS",

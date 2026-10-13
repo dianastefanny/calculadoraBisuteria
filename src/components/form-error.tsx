@@ -9,22 +9,19 @@ export type FormErrorProps = {
   className?: string;
 };
 
-// Cada variante define su propio ícono y color, para no repetir esa lógica
-// dentro del componente cada vez que se dibuja.
+// Ícono y color asociados a cada tipo de aviso.
 const VARIANT = {
   error: { icon: "warning" as const, color: AppColors.warning },
   success: { icon: "checkmark-circle" as const, color: AppColors.green },
 };
 
 /**
- * Tarjeta blanca que muestra un aviso al usuario dentro de un formulario
- * (por ejemplo, "correo o contraseña incorrectos" o "cuenta creada con éxito").
- * Reemplaza a las alertas del sistema operativo (que no funcionan en la
- * versión web de la app) y se usa igual en login, registro y recuperar
- * contraseña.
+ * Aviso en línea dentro de un formulario, de error o de éxito. Se usa en
+ * lugar de las alertas nativas para mantener el mensaje junto a los campos
+ * y conservar el estilo de la app.
  *
- * Si "message" está vacío no muestra nada (return null), así que se puede
- * dejar siempre en la pantalla y solo aparece cuando hay algo que avisar.
+ * Sin mensaje no renderiza nada, por lo que puede dejarse siempre montado y
+ * controlarse solo con el estado del mensaje.
  */
 export function FormError({
   message,

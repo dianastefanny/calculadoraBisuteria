@@ -1,16 +1,16 @@
 import { createContext, useContext } from "react";
 
-// Densidad de los campos (TextField y SelectField):
-// - "normal": tamaño de siempre (inicio de sesión, registro, Cálculos...).
-// - "compact": más bajos, para que las ventanas de formulario con muchos
-//   campos quepan en la pantalla del celular.
-// FormModal la pone en "compact" para todo lo que tenga adentro, así
-// cualquier formulario nuevo queda compacto sin tener que acordarse.
+// Densidad visual de TextField y SelectField:
+// - "normal": tamaño estándar (autenticación, Cálculos...).
+// - "compact": menor altura, para que los formularios modales con muchos
+//   campos quepan en pantallas pequeñas.
+// FormModal provee "compact" a todo su contenido, de modo que cualquier
+// formulario nuevo adopta la variante sin configurarla campo por campo.
 export type FieldDensity = "normal" | "compact";
 
 export const FieldDensityContext = createContext<FieldDensity>("normal");
 
-/** true si el campo debe verse compacto (por la prop o por estar en un FormModal). */
+/** Resuelve la densidad: la prop explícita prevalece sobre el contexto. */
 export function useCompactField(compactProp?: boolean) {
   const density = useContext(FieldDensityContext);
   return compactProp ?? density === "compact";

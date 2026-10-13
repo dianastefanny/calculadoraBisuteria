@@ -33,7 +33,7 @@ type SectionProps = {
   children: React.ReactNode;
 };
 
-/** Encabezado numerado (círculo + título) que reaparece en cada sección del cotizador. */
+/** Sección numerada del cotizador (indicador de paso + título + contenido). */
 function Section({
   step,
   title,
@@ -63,10 +63,8 @@ function Section({
   );
 }
 
-// Forma del resultado que devuelve el backend al calcular la pieza: el
-// desglose de todos los costos que se suman para dar el costo final, el
-// costo total y el margen de ganancia real aplicado. Todos los valores los
-// calcula el backend, el frontend no inventa ninguno.
+// Resultado de POST /calculations normalizado por client.js. Todos los
+// valores los calcula el backend; la pantalla solo los presenta.
 type FinalCalculationResult = {
   materialsCost: number;
   packagingCost: number;
@@ -74,28 +72,26 @@ type FinalCalculationResult = {
   indirectCostsTotal: number;
   legalBenefitsCost: number;
   totalCost: number;
-  // Porcentaje de ganancia, ej. 35 = 35%.
+  // Margen aplicado, en porcentaje (35 = 35 %).
   profitMargin: number;
-  // Precio sugerido de venta: costo total repartido para que el margen de
-  // ganancia sea exactamente ese porcentaje sobre el precio final (no sobre
-  // el costo). Es el único valor de este resultado que cambia con el margen.
+  // Precio sugerido: el margen se calcula sobre el precio de venta, no sobre
+  // el costo (costo / (1 - margen)).
   salePrice: number;
-  // Cuántas piezas se cotizaron de una vez (pedidos grandes). Materiales y
-  // mano de obra ya vienen multiplicados por esta cantidad; el empaque no
-  // (se asume uno solo para todo el pedido, no uno por pieza).
+  // Piezas cotizadas. Los costos ya vienen multiplicados por esta cantidad,
+  // salvo el empaque: se asume uno solo por pedido.
   quantity: number;
-  // Descuento aplicado sobre el precio de venta, si se usó (null si no).
+  // Porcentaje de descuento aplicado; null si no hubo descuento.
   discountPercentage: number | null;
-  // Precio final ya con el descuento aplicado (igual a salePrice si no hubo descuento).
+  // Precio cobrado al cliente; igual a salePrice cuando no hay descuento.
   finalPrice: number;
-  // Fecha hasta la que esta cotización es válida (5 días desde el cálculo,
-  // mismo criterio que ya usa Historial para "Vigente"/"Vencida").
+  // Fin de la vigencia de la cotización (5 días desde el cálculo).
   validUntil: string;
-  // Fecha y hora exactas en que se hizo este cálculo (created_at del backend).
+  // Fecha y hora del cálculo (created_at).
   createdAt: string;
 };
 
-// Convierte segundos totales en "HH", "MM", "SS" con dos dígitos cada uno.
+// Descompone los segundos transcurridos en horas, minutos y segundos con
+// dos dígitos, para la pantalla del cronómetro.
 function splitElapsedTime(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -104,6 +100,7 @@ function splitElapsedTime(totalSeconds: number) {
   return { hours: pad(hours), minutes: pad(minutes), seconds: pad(seconds) };
 }
 
+// Fecha y hora del cálculo en la zona horaria del dispositivo.
 function formatCalculatedAt(createdAt: string) {
   return new Date(createdAt).toLocaleString("es-CO", {
     day: "numeric",
@@ -115,10 +112,9 @@ function formatCalculatedAt(createdAt: string) {
 }
 
 function formatValidUntil(value: string) {
-  // valid_until es una fecha de calendario pura (el backend la manda como
-  // medianoche UTC, ej. "2026-09-28T00:00:00Z"); forzar timeZone: "UTC" evita
-  // que un dispositivo en una zona horaria detrás de UTC (como Colombia) la
-  // muestre como el día anterior.
+  // valid_until es una fecha sin hora (medianoche UTC). Se formatea en UTC
+  // porque en la zona local un dispositivo detrás de UTC la mostraría como
+  // el día anterior.
   return new Date(value).toLocaleDateString("es-CO", {
     day: "numeric",
     month: "long",
@@ -127,6 +123,7 @@ function formatValidUntil(value: string) {
   });
 }
 
+// Resumen de la receta del diseño para el selector: "material (cantidad unidad)".
 function formatDesignMaterialsSummary(design: ApiDesign) {
   return design.materials
     .map((item) => {
@@ -136,17 +133,19 @@ function formatDesignMaterialsSummary(design: ApiDesign) {
     .join(", ");
 }
 
+// Disponibilidad y costo unitario del empaque, para el selector.
 function formatPackagingDetail(packaging: ApiPackaging, currency: CurrencyOption) {
   return `${packaging.stock} disponibles · ${currency.symbol}${formatAmount(packaging.unitCost, currency.code)} c/u`;
 }
 
 /**
- * Pantalla "Calculadora de costos": reúne diseño, empaque, tiempo de mano
- * de obra, y si se incluyen o no los costos indirectos y las prestaciones
- * legales ya configuradas en el backend, y al presionar "Calcular costo
- * final de la pieza" llama a POST /calculations. El cálculo real (desglose
- * de costos, costo total y margen de ganancia) lo hace el backend de
- * Laravel, no esta pantalla.
+ * Cotizador de piezas. Reúne los datos de entrada (diseño, empaque, tiempo
+ * de mano de obra, inclusión de costos indirectos y prestaciones, cantidad
+ * y descuento) y los envía a POST /calculations.
+ *
+ * El cálculo completo se realiza en el backend; esta pantalla solo presenta
+ * el desglose y permite compartir la cotización. Cada cálculo queda
+ * registrado en el Historial.
  */
 export default function Calculos() {
   const currency = useCurrency();
@@ -163,36 +162,32 @@ export default function Calculos() {
   const [selectedPackagingId, setSelectedPackagingId] = useState<string | null>(
     null,
   );
-  // El tiempo de mano de obra se registra de una de estas dos formas
-  // (nunca las dos a la vez): cronómetro o tiempo escrito a mano.
+  // Método de registro del tiempo de mano de obra; solo uno está activo.
   const [timeEntryMode, setTimeEntryMode] = useState<"stopwatch" | "manual">(
     "stopwatch",
   );
 
-  // Cronómetro real: cuenta segundos mientras isRunning es true.
+  // Estado del cronómetro: segundos acumulados y si está en marcha.
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
   const [stopwatchFinished, setStopwatchFinished] = useState(false);
 
-  // Registro manual del tiempo (alternativa al cronómetro).
+  // Tiempo ingresado manualmente.
   const [manualHours, setManualHours] = useState("");
   const [manualMinutes, setManualMinutes] = useState("");
 
-  // Cuántas piezas iguales se cotizan de una vez (pedidos grandes). El
-  // tiempo y los materiales son "por pieza"; el backend los multiplica por
-  // esta cantidad (el empaque no, se asume uno solo para todo el pedido).
-  // Descuento es opcional, para esos mismos pedidos grandes.
+  // Pedidos de varias piezas iguales: el tiempo y los materiales se
+  // registran por pieza y el backend los multiplica por la cantidad (el
+  // empaque no). El descuento es opcional.
   const [quantity, setQuantity] = useState("1");
   const [discountPercentage, setDiscountPercentage] = useState("");
 
-  // Los costos indirectos y las prestaciones legales ya están configurados
-  // por el usuario en el backend (catálogos mensuales); aquí solo se decide
-  // si se incluyen o no en este cálculo puntual.
+  // Inclusión, en este cálculo, de los costos indirectos y las prestaciones
+  // configurados en la cuenta.
   const [includeIndirectCosts, setIncludeIndirectCosts] = useState(true);
   const [includeBenefits, setIncludeBenefits] = useState(true);
 
-  // Resultado del cálculo final que devuelve el backend. null = todavía no
-  // se ha calculado (no se inventa ningún valor aquí en el frontend).
+  // Resultado del último cálculo; null mientras no se haya calculado.
   const [calculationResult, setCalculationResult] =
     useState<FinalCalculationResult | null>(null);
   const [calculating, setCalculating] = useState(false);
@@ -201,9 +196,8 @@ export default function Calculos() {
   );
 
 
-  // Solo la primera carga muestra "Cargando diseños y empaques...". Las
-  // siguientes (al deslizar para actualizar, que ya muestra su propia
-  // ruedita) se hacen en silencio, mismo patrón que Historial.
+  // El indicador de carga solo se muestra la primera vez; las recargas
+  // posteriores son silenciosas.
   const hasLoadedOnce = useRef(false);
 
   const loadOptions = useCallback(async () => {
@@ -228,9 +222,8 @@ export default function Calculos() {
     loadOptions();
   }, [loadOptions]);
 
-  // Deja la calculadora como recién abierta: sin diseño, sin tiempo y sin
-  // resultado. El cálculo anterior no se pierde: ya quedó guardado en
-  // Historial.
+  // Restablece el cotizador a su estado inicial. El cálculo anterior no se
+  // pierde: ya quedó registrado en el Historial.
   const resetCalculator = () => {
     setSelectedDesignId(null);
     setSelectedPackagingId(null);
@@ -248,10 +241,10 @@ export default function Calculos() {
     setCalculationError(null);
   };
 
-  // Deslizar hacia abajo: recarga diseños y empaques (por si se creó o editó
-  // alguno en otra pestaña) y limpia la calculadora. Excepción: si el
-  // cronómetro lleva tiempo contado y todavía no se ha calculado, no se
-  // borra — es fácil hacer el gesto sin querer y se perdería ese tiempo.
+  // Deslizar para actualizar: recarga diseños y empaques (por cambios hechos
+  // en otras pestañas) y reinicia el cotizador. Si el cronómetro tiene
+  // tiempo acumulado sin calcular, se conserva: el gesto puede hacerse por
+  // accidente y ese tiempo no se puede recuperar.
   const refreshCalculator = async () => {
     const stopwatchInProgress =
       calculationResult === null && (isRunning || elapsedSeconds > 0);
@@ -271,8 +264,8 @@ export default function Calculos() {
 
   const selectTimeEntryMode = (mode: "stopwatch" | "manual") => {
     setTimeEntryMode(mode);
-    // Al cambiar de método no tiene sentido dejar el cronómetro corriendo
-    // de fondo, así que se pausa (el tiempo ya contado no se pierde).
+    // Al pasar a registro manual se pausa el cronómetro, conservando el
+    // tiempo acumulado.
     if (mode === "manual") setIsRunning(false);
   };
 
@@ -303,8 +296,7 @@ export default function Calculos() {
     (design) => design.id === selectedDesignId,
   );
 
-  // Opción para poder volver a "sin empaque" desde el mismo modal, ya que
-  // el empaque es opcional (no todas las piezas necesitan uno).
+  // Opción "Ninguno" para deseleccionar el empaque, que es opcional.
   const NO_PACKAGING_ID = "none";
   const packagingSelectOptions = [
     {
@@ -326,25 +318,16 @@ export default function Calculos() {
     (parseInt(manualHours, 10) || 0) * 3600 +
     (parseInt(manualMinutes, 10) || 0) * 60;
 
-  // Tiempo de mano de obra que se usará para el cálculo, según el método
-  // que el usuario haya elegido para registrarlo.
+  // Tiempo efectivo según el método de registro activo.
   const laborTimeSeconds =
     timeEntryMode === "stopwatch" ? elapsedSeconds : manualTimeSeconds;
 
-  // Datos obligatorios para poder calcular: un diseño elegido (que ya trae
-  // sus materiales) y algún tiempo de mano de obra registrado. Empaque,
-  // costos indirectos y prestaciones son opcionales.
+  // Requisitos mínimos para calcular: un diseño y un tiempo mayor que cero.
+  // El resto de los datos es opcional.
   const canCalculateFinalCost = Boolean(selectedDesign) && laborTimeSeconds > 0;
 
-  // Comparte el nombre de la pieza, los materiales usados (solo el nombre,
-  // nunca su costo individual) y el costo total — nunca el margen ni el
-  // desglose interno de costos (mismo criterio que Historial).
-  // En iOS/Android comparte una imagen con el estilo de la marca (capturada
-  // de QuoteShareCard, renderizada oculta más abajo). En Web, comparte texto
-  // plano directo y sin esperar nada antes: la Web Share API exige que
-  // Share.share se llame de forma síncrona dentro del gesto del usuario, y
-  // un "await" previo (para revisar si se puede compartir imagen) hace que
-  // el navegador la rechace con "Must be handling a user gesture".
+  // Texto alternativo de la cotización (nombre, materiales y precio, sin
+  // costos internos), usado en la web o si falla la captura de imagen.
   const buildShareText = () => {
     if (!calculationResult || !selectedDesign) return "";
     const materialNames = selectedDesign.materials
@@ -355,6 +338,10 @@ export default function Calculos() {
     return `${selectedDesign.name} — Precio de venta: ${currency.symbol}${formatAmount(calculationResult.finalPrice, currency.code)}${materialsLine}`;
   };
 
+  // En el celular comparte la tarjeta QuoteShareCard como imagen, esperando
+  // antes a que cargue la foto. En la web comparte texto sin ningún await
+  // previo: la Web Share API exige invocarse de forma síncrona dentro del
+  // gesto del usuario y rechaza la llamada después de una espera.
   const shareCalculation = async () => {
     if (!calculationResult || !selectedDesign) return;
 
@@ -381,17 +368,19 @@ export default function Calculos() {
         return;
       }
     } catch {
-      // Si falla la captura/compartir como imagen, sigue con el texto plano.
+      // Se continúa con el texto alternativo.
     }
 
     Share.share({ message: shareText });
   };
 
+  // Valida y normaliza los datos de entrada y solicita el cálculo a la API.
+  // El tiempo se envía en minutos enteros, con un mínimo de 1.
   const requestFinalCalculation = async () => {
     if (!canCalculateFinalCost || !selectedDesignId) return;
 
-    // Se leen con parseNumberInput para aceptar "1.000" o "10,5" igual que el
-    // resto de la app; si no son números válidos, no se calcula.
+    // parseNumberInput admite separadores de miles y decimales en cualquier
+    // convención ("1.000", "10,5"); un valor no interpretable detiene el cálculo.
     const parsedQuantity = quantity.trim() ? parseNumberInput(quantity) : 1;
     const parsedDiscount = discountPercentage.trim()
       ? parseNumberInput(discountPercentage)
@@ -829,9 +818,8 @@ export default function Calculos() {
         </Section>
       </Card>
 
-      {/* Tarjeta con el estilo de la marca, renderizada fuera de pantalla:
-          solo existe para que shareCalculation la capture como imagen al
-          compartir (ver react-native-view-shot en package.json). */}
+      {/* Tarjeta fuera de pantalla que shareCalculation captura como
+          imagen al compartir. */}
       {calculationResult && selectedDesign && (
         <View
           pointerEvents="none"

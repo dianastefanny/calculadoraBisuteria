@@ -1,38 +1,40 @@
 // -----------------------------------------------------------------------
-// Conector entre la app y el backend de Laravel.
-// baseURL apunta a la IP de la PC en la red local (no a 127.0.0.1/localhost),
-// porque en un celular físico "localhost" significa el propio celular, no
-// la PC donde corre "php artisan serve". Esta IP puede cambiar si la PC se
-// reconecta a otra red o el router le asigna otra por DHCP — si vuelve a
-// fallar la conexión, revisa la IP actual con "ipconfig" (Windows) y
-// actualízala aquí. El backend también debe correr con
-// "php artisan serve --host=0.0.0.0" para aceptar conexiones desde otros
-// dispositivos de la red, no solo desde la propia PC.
+// Cliente HTTP de la API de Cuenta Cuentas.
+//
+// Centraliza la comunicación con el backend: autenticación por token,
+// conversión entre el formato de la API (snake_case, números como texto) y
+// el que usan las pantallas (camelCase, valores listos para formularios), y
+// orden de los catálogos.
+//
+// Entorno de desarrollo: baseURL apunta a la IP de la PC en la red local y
+// no a localhost, porque en un dispositivo físico "localhost" es el propio
+// teléfono. La IP puede cambiar al reconectar la red (consultarla con
+// ipconfig) y el backend debe iniciarse con
+// "php artisan serve --host=0.0.0.0" para aceptar conexiones externas.
 // -----------------------------------------------------------------------
 
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-// Los números que escribe el usuario ("8.000", "2,50") se interpretan con
-// toApiNumber antes de enviarlos, y los que llegan del backend ("8000.00")
-// se pasan a los formularios con toInputValue. Ver number-input.ts.
+// toApiNumber interpreta los números escritos por el usuario ("8.000",
+// "2,50") antes de enviarlos; toInputValue adapta los que devuelve la API
+// ("8000.00") para mostrarlos en los formularios.
 import { toApiNumber, toInputValue } from "@/constants/number-input";
 
 const TOKEN_KEY = "auth_token";
 
-// Orden alfabético (A-Z, sin distinguir mayúsculas/tildes) para las listas de
-// catálogos (materiales, empaques, diseños, etc.), así se encuentran más
-// fácil tanto en sus pantallas como en los selectores de los formularios.
+// Orden alfabético según las reglas del español, sin distinguir mayúsculas
+// ni tildes. Se aplica a todos los catálogos devueltos al resto de la app.
 function sortByName(items) {
   return [...items].sort((a, b) =>
     a.name.localeCompare(b.name, "es", { sensitivity: "base" }),
   );
 }
 
-// expo-secure-store depende del Keychain/Keystore del sistema operativo, que
-// no existe en el navegador. En Web se usa localStorage en su lugar; en
-// iOS/Android se sigue usando SecureStore como antes.
+// Almacenamiento del token: SecureStore (Keychain/Keystore cifrado) en el
+// celular. En la web, que no dispone de ese almacenamiento, se usa
+// localStorage; solo se emplea para pruebas de desarrollo.
 const isWeb = Platform.OS === "web";
 
 async function getStoredToken() {
@@ -60,8 +62,7 @@ const api = axios.create({
   baseURL: "http://192.168.1.10:8000/api",
 });
 
-// Antes de enviar CUALQUIER petición, agrega automáticamente el token de
-// sesión guardado (si existe) para que el servidor sepa quién es el usuario.
+// Adjunta el token de sesión, si existe, a todas las peticiones salientes.
 api.interceptors.request.use(async (config) => {
   const token = await getStoredToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -71,9 +72,9 @@ api.interceptors.request.use(async (config) => {
 export default api;
 
 /**
- * Saca un mensaje legible de un error de axios: usa el primer error de
- * validación de Laravel si viene (422), si no el "message" general del
- * backend, y si no hay respuesta del servidor, un mensaje de red genérico.
+ * Convierte un error de axios en un mensaje para el usuario, en orden de
+ * prioridad: el primer error de validación de Laravel (422), el `message`
+ * general de la respuesta y, si no hubo respuesta, un aviso de conexión.
  */
 export function getErrorMessage(error) {
   const data = error?.response?.data;
@@ -86,12 +87,12 @@ export function getErrorMessage(error) {
 }
 
 // -----------------------------------------------------------------------
-// Autenticación (usadas por login.tsx, register.tsx, forgot-password.tsx)
+// Autenticación y cuenta
 // -----------------------------------------------------------------------
 
 /**
- * Crea la cuenta en el backend. No guarda el token: register.tsx redirige
- * al login para que el usuario entre con sus credenciales, igual que antes.
+ * Registra una cuenta nueva. El token que devuelve la API no se guarda: el
+ * flujo de registro redirige al inicio de sesión.
  */
 export async function registerUser({
   name,
@@ -113,8 +114,8 @@ export async function registerUser({
 }
 
 /**
- * Inicia sesión y guarda el token en SecureStore para que el interceptor de
- * arriba lo use automáticamente en las siguientes peticiones.
+ * Autentica al usuario y persiste el token para que el interceptor lo
+ * adjunte en las peticiones siguientes.
  */
 export async function loginUser({ email, password }) {
   const { data } = await api.post("/login", { email, password });
@@ -123,25 +124,22 @@ export async function loginUser({ email, password }) {
 }
 
 /**
- * Cierra la sesión: le avisa al backend para invalidar el token actual
- * (POST /logout) y, pase lo que pase con esa llamada (sin conexión, token ya
- * vencido, etc.), siempre borra el token guardado en este dispositivo — el
- * usuario debe poder salir localmente aunque el servidor no responda.
+ * Revoca el token en el backend y lo elimina del dispositivo. El borrado
+ * local se realiza aunque la revocación falle (sin conexión, token vencido),
+ * para que el cierre de sesión siempre se complete.
  */
 export async function logoutUser() {
   try {
     await api.post("/logout");
   } catch {
-    // Si falla, igual se borra el token guardado localmente más abajo.
+    // Se ignora: el token local se elimina igualmente.
   }
   await clearStoredToken();
 }
 
 /**
- * Paso 1 de "Recuperar contraseña": el backend siempre responde el mismo
- * mensaje genérico exista o no la cuenta (por seguridad, no revela si un
- * correo está registrado). Si el correo existe, aquí es donde se envía el
- * código de verificación.
+ * Recuperación de contraseña, paso 1: solicita el envío del código. La
+ * respuesta es la misma exista o no la cuenta.
  */
 export async function forgotPassword({ email }) {
   const { data } = await api.post("/password/forgot", { email });
@@ -149,7 +147,7 @@ export async function forgotPassword({ email }) {
 }
 
 /**
- * Paso 2: valida el código de 6 dígitos enviado al correo.
+ * Recuperación de contraseña, paso 2: valida el código recibido por correo.
  */
 export async function verifyResetCode({ email, code }) {
   const { data } = await api.post("/password/verify-code", { email, code });
@@ -157,7 +155,8 @@ export async function verifyResetCode({ email, code }) {
 }
 
 /**
- * Paso 3: guarda la nueva contraseña usando el mismo código ya verificado.
+ * Recuperación de contraseña, paso 3: fija la contraseña nueva con el código
+ * ya verificado.
  */
 export async function resetPassword({
   email,
@@ -175,7 +174,7 @@ export async function resetPassword({
 }
 
 /**
- * Trae los datos del usuario autenticado.
+ * Perfil del usuario autenticado.
  */
 export async function fetchMe() {
   const { data } = await api.get("/me");
@@ -188,8 +187,7 @@ export async function fetchMe() {
 }
 
 /**
- * Actualiza el perfil del usuario (nombre, apellido, teléfono, correo).
- * Solo envía los campos que se pasen.
+ * Actualiza el perfil (nombre, apellido, teléfono, correo).
  */
 export async function updateProfile({ name, lastName, phone, email }) {
   const { data } = await api.put("/me", {
@@ -207,7 +205,7 @@ export async function updateProfile({ name, lastName, phone, email }) {
 }
 
 /**
- * Cambia la contraseña del usuario, verificando la contraseña actual.
+ * Cambia la contraseña; el backend verifica antes la contraseña actual.
  */
 export async function updatePassword({
   currentPassword,
@@ -223,7 +221,7 @@ export async function updatePassword({
 }
 
 // -----------------------------------------------------------------------
-// Categorías de materiales (usadas por material-form-modal.tsx)
+// Categorías de materiales
 // -----------------------------------------------------------------------
 
 export async function fetchCategories() {
@@ -237,11 +235,11 @@ export async function fetchCategories() {
 }
 
 // -----------------------------------------------------------------------
-// Materiales (usadas por materiales.tsx y material-form-modal.tsx)
+// Materiales
 // -----------------------------------------------------------------------
 
-// Unidades que realmente acepta el backend (App\Enums\MaterialUnit), con su
-// etiqueta en español para mostrar en el selector.
+// Unidades admitidas por el backend (App\Enums\MaterialUnit) con su
+// etiqueta para la interfaz. Deben mantenerse sincronizadas con el enum.
 export const MATERIAL_UNIT_OPTIONS = [
   { value: "unit", label: "Unidad" },
   { value: "gram", label: "Gramo" },
@@ -252,6 +250,7 @@ export const MATERIAL_UNIT_OPTIONS = [
   { value: "pair", label: "Par" },
 ];
 
+// Etiqueta en español de una unidad; si no es conocida, devuelve el valor tal cual.
 export function getUnitLabel(value) {
   return (
     MATERIAL_UNIT_OPTIONS.find((option) => option.value === value)?.label ??
@@ -312,7 +311,7 @@ export async function deleteMaterial(id) {
 }
 
 // -----------------------------------------------------------------------
-// Empaques (usadas por empaques.tsx y packaging-form-modal.tsx)
+// Empaques
 // -----------------------------------------------------------------------
 
 function mapPackagingFromApi(packaging) {
@@ -352,7 +351,7 @@ export async function deletePackaging(id) {
 }
 
 // -----------------------------------------------------------------------
-// Diseños (usadas por disenos.tsx y design-form-modal.tsx)
+// Diseños
 // -----------------------------------------------------------------------
 
 function mapDesignFromApi(design) {
@@ -415,9 +414,9 @@ export async function deleteDesign(id) {
 }
 
 /**
- * Sube (o reemplaza) la foto de un diseño. "imageUri" es la ruta local de la
- * foto ya comprimida en el celular; se envía como archivo en un FormData
- * porque Laravel solo recibe archivos en peticiones multipart.
+ * Sube o reemplaza la foto de un diseño. `imageUri` es la ruta local de la
+ * foto ya procesada; se envía como multipart/form-data, el único formato en
+ * que Laravel recibe archivos.
  */
 export async function uploadDesignImage(id, imageUri) {
   const formData = new FormData();
@@ -439,20 +438,15 @@ export async function deleteDesignImage(id) {
 }
 
 // -----------------------------------------------------------------------
-// Cálculos (usada por calculos.tsx)
-// -----------------------------------------------------------------------
-
-// -----------------------------------------------------------------------
-// Configuración (usada por configuraciones.tsx)
+// Configuración de costos y preferencias
 // -----------------------------------------------------------------------
 
 function mapConfigurationFromApi(configuration) {
   return {
     monthlySalary: toInputValue(configuration.monthly_salary),
     monthlyWorkingHours: toInputValue(configuration.monthly_working_hours),
-    // Opcional: null en el backend significa "no configurado" (se reparten
-    // los costos indirectos por minuto en su lugar), se representa como
-    // texto vacío para que el campo se vea vacío en el formulario.
+    // null en la API significa "sin configurar"; se representa como cadena
+    // vacía para que el campo del formulario aparezca vacío.
     monthlyProduction:
       configuration.monthly_production != null
         ? toInputValue(configuration.monthly_production)
@@ -469,9 +463,8 @@ export async function fetchConfiguration() {
 }
 
 /**
- * Actualiza la configuración del usuario. Todos los campos son opcionales:
- * solo se envían al backend los que se pasen (los que falten se omiten del
- * payload, ver PUT /configuration en ConfigurationController).
+ * Actualización parcial de la configuración: los campos no informados
+ * (undefined) se omiten del cuerpo de la petición y no se modifican.
  * @param {{ monthlySalary?: string, monthlyWorkingHours?: string, monthlyProduction?: string, defaultMargin?: string, theme?: string, currency?: string }} params
  */
 export async function updateConfiguration({
@@ -485,10 +478,9 @@ export async function updateConfiguration({
   const { data } = await api.put("/configuration", {
     monthly_salary: toApiNumber(monthlySalary),
     monthly_working_hours: toApiNumber(monthlyWorkingHours),
-    // "" (campo vacío en el formulario) se manda como null explícito para
-    // borrar el valor guardado — un string vacío no pasaría la validación
-    // "numeric" del backend. undefined (no se tocó este campo) se omite del
-    // payload por completo, ver el comentario de arriba.
+    // Tres casos: undefined (no se modifica, se omite), "" o null (borra el
+    // valor; se envía null porque "" no supera la validación numérica) y un
+    // número.
     monthly_production:
       monthlyProduction === undefined
         ? undefined
@@ -503,7 +495,7 @@ export async function updateConfiguration({
 }
 
 // -----------------------------------------------------------------------
-// Tipos de costo (usados por indirect-cost-form-modal.tsx)
+// Tipos de costo indirecto
 // -----------------------------------------------------------------------
 
 export async function fetchCostTypes() {
@@ -522,8 +514,7 @@ export async function createCostType({ name }) {
 }
 
 // -----------------------------------------------------------------------
-// Costos indirectos (usados por costos-indirectos.tsx e
-// indirect-cost-form-modal.tsx)
+// Costos indirectos
 // -----------------------------------------------------------------------
 
 function mapIndirectCostFromApi(indirectCost) {
@@ -567,7 +558,7 @@ export async function deleteIndirectCost(id) {
 }
 
 // -----------------------------------------------------------------------
-// Tipos de prestación (usados por benefit-form-modal.tsx)
+// Tipos de prestación
 // -----------------------------------------------------------------------
 
 export async function fetchBenefitTypes() {
@@ -586,9 +577,7 @@ export async function createBenefitType({ name }) {
 }
 
 // -----------------------------------------------------------------------
-// Prestaciones legales (usadas por configuraciones.tsx). Las 5 legales
-// vienen sembradas por defecto al crear la cuenta, pero el usuario puede
-// agregar otras, corregir su nombre/porcentaje, o eliminarlas.
+// Prestaciones legales (la cuenta se crea con cinco por defecto)
 // -----------------------------------------------------------------------
 
 function mapBenefitFromApi(benefit) {
@@ -629,10 +618,12 @@ export async function deleteBenefit(id) {
 }
 
 // -----------------------------------------------------------------------
-// Historial (usada por historial.tsx) — reutiliza los cálculos guardados
-// (GET/DELETE /calculations), no un endpoint aparte.
+// Cálculos e historial. El historial no tiene un endpoint propio: son los
+// cálculos guardados (GET/DELETE /calculations).
 // -----------------------------------------------------------------------
 
+// Adapta un cálculo de la API a una entrada del historial. Si el diseño se
+// eliminó, se muestra un nombre de reemplazo.
 function mapCalculationToHistoryEntry(calculation) {
   const materialNames = (calculation.design?.details ?? [])
     .map((detail) => detail.material?.name)
@@ -674,16 +665,21 @@ export async function deleteHistoryEntry(id) {
 }
 
 /**
- * Marca una cotización como vendida: descuenta del stock los materiales de
- * la receta y el empaque usados (multiplicados por la cantidad de piezas).
- * El backend rechaza la operación si no hay suficiente stock de algo, o si
- * esta cotización ya se había marcado como vendida antes.
+ * Registra la venta de una cotización: el backend descuenta del inventario
+ * los materiales (por la cantidad de piezas) y el empaque. Responde con
+ * error si falta stock o si la cotización ya estaba vendida.
  */
 export async function markCalculationSold(id) {
   const { data } = await api.post(`/calculations/${id}/mark-sold`);
   return mapCalculationToHistoryEntry(data);
 }
 
+/**
+ * Solicita el cálculo de costo y precio de una pieza (POST /calculations) y
+ * devuelve el desglose normalizado. Los campos opcionales vacíos se omiten
+ * para que el backend aplique sus valores por defecto; la cantidad de
+ * empaque solo se envía si hay un empaque seleccionado.
+ */
 export async function calculatePieceCost({
   designId,
   packagingId,
@@ -727,7 +723,7 @@ export async function calculatePieceCost({
 }
 
 // -----------------------------------------------------------------------
-// Estadísticas (usadas por inicio.tsx) — resumen de conteos del usuario.
+// Estadísticas del resumen de Inicio
 // -----------------------------------------------------------------------
 
 export async function fetchStatistics() {

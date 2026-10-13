@@ -23,6 +23,8 @@ import { TabScreen } from "@/components/tab-screen";
 import { AppColors, INK_TEXT, MUTED_TEXT, useThemeColors } from "@/constants/app-theme";
 import { formatAmount, useCurrency, type CurrencyOption } from "@/constants/currency-store";
 
+// Estado de disponibilidad según el stock; un valor no numérico se trata
+// como agotado.
 function getMaterialStatus(material: ApiMaterial): "Disponible" | "Agotado" {
   const stockNumber = Number(material.stock);
   return Number.isFinite(stockNumber) && stockNumber > 0
@@ -30,19 +32,17 @@ function getMaterialStatus(material: ApiMaterial): "Disponible" | "Agotado" {
     : "Agotado";
 }
 
+// Línea de detalle de la tarjeta: stock con su unidad y costo unitario.
 function formatMaterialDetail(material: ApiMaterial, currency: CurrencyOption) {
   return `${material.stock} ${getUnitLabel(material.unit)} · ${currency.symbol}${formatAmount(material.unitCost, currency.code)} c/u`;
 }
 
 /**
- * Pestaña Materiales: primera pantalla que se muestra después de iniciar
- * sesión. Aquí se crean, editan y listan los materiales en existencia,
- * conectada al backend real (GET/DELETE /materials).
+ * Inventario de materiales: listado con búsqueda, estado de disponibilidad
+ * y acciones de crear, editar y eliminar (GET/DELETE /materials).
  *
- * "+ Nuevo material" y el lápiz de cada tarjeta abren el mismo
- * MaterialFormModal (sin material = crear, con material = editar); no hay
- * un formulario aparte para cada caso. El bote de basura pide confirmación
- * (ConfirmDialog) antes de eliminar.
+ * Creación y edición comparten MaterialFormModal; la eliminación requiere
+ * confirmación.
  */
 export default function Materiales() {
   const currency = useCurrency();
@@ -59,10 +59,9 @@ export default function Materiales() {
   );
   const [search, setSearch] = useState("");
 
-  // Solo la primera carga muestra "Cargando materiales...". Las siguientes
-  // (cada vez que se vuelve a esta pestaña) se actualizan en silencio, para
-  // que el stock quede al día después de marcar una pieza como vendida en
-  // Historial, sin parpadeo en la lista.
+  // El indicador de carga solo se muestra la primera vez. Las recargas al
+  // volver a la pestaña son silenciosas y mantienen el stock al día tras
+  // registrar ventas en Historial.
   const hasLoadedOnce = useRef(false);
 
   const loadMaterials = useCallback(async () => {
@@ -78,9 +77,8 @@ export default function Materiales() {
     }
   }, []);
 
-  // useFocusEffect (no useEffect) porque las 7 pestañas quedan montadas en
-  // memoria (Tabs de Expo Router): un useEffect normal solo se dispara la
-  // primera vez que abres esta pestaña.
+  // useFocusEffect en lugar de useEffect: las pestañas permanecen montadas,
+  // así que un useEffect solo se ejecutaría la primera vez que se abre.
   useFocusEffect(
     useCallback(() => {
       loadMaterials();

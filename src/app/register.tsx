@@ -17,55 +17,55 @@ import {
 } from "@/constants/validation";
 
 /**
- * Pantalla de registro de nuevos usuarios, conectada al backend de Laravel.
+ * Registro de cuenta. Valida el formulario en el cliente con las mismas
+ * reglas que aplica la API y, al crear la cuenta, redirige al inicio de
+ * sesión con un mensaje de confirmación.
  */
 export default function Register() {
-  // Lo que el usuario va escribiendo en cada campo del formulario.
   const [name, setName] = useState("");
   const [lastName, setLastName] = useState("");
-  // Teléfono es opcional, por eso no entra en la validación de campos obligatorios.
+  // Opcional: no forma parte de la validación de campos obligatorios.
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  // Mensaje de error a mostrar arriba del formulario (null = sin error).
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Se ejecuta al tocar el botón "Crear cuenta".
+  // Valida en orden y se detiene en el primer error, para mostrar un único
+  // mensaje a la vez; luego registra la cuenta en la API.
   const submit = async () => {
-    // Paso 1: todos los campos son obligatorios, excepto el teléfono.
+    // Campos obligatorios (todos excepto el teléfono).
     if (!name.trim() || !lastName.trim() || !email.trim() || !password || !confirm) {
       setError("Por favor, completa todos los campos.");
       return;
     }
 
-    // Paso 2: el nombre y el apellido solo pueden tener letras, espacios, tildes y ñ.
+    // Nombre y apellido: solo letras y espacios.
     if (!NAME_REGEX.test(name.trim()) || !NAME_REGEX.test(lastName.trim())) {
       setError("El nombre y el apellido solo pueden contener letras y espacios.");
       return;
     }
 
-    // Paso 3: si se escribió un teléfono, debe tener un formato válido.
+    // Teléfono: se valida solo si se ingresó.
     if (phone.trim() && !PHONE_REGEX.test(phone.trim())) {
       setError("Ingresa un número de teléfono válido.");
       return;
     }
 
-    // Paso 4: el correo debe tener un formato válido (algo@algo.algo).
+    // Formato de correo.
     if (!EMAIL_REGEX.test(email.trim())) {
       setError("Ingresa un correo electrónico válido.");
       return;
     }
 
-    // Paso 5: la contraseña debe cumplir los requisitos de seguridad
-    // (el texto de ayuda debajo del campo se los explica al usuario).
+    // Requisitos de seguridad de la contraseña (descritos bajo el campo).
     if (!PASSWORD_REGEX.test(password)) {
       setError("La contraseña no cumple los requisitos indicados abajo.");
       return;
     }
 
-    // Paso 6: las dos contraseñas escritas deben ser iguales.
+    // Confirmación de contraseña.
     if (password !== confirm) {
       setError("Las contraseñas ingresadas no coinciden.");
       return;
