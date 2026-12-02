@@ -44,6 +44,14 @@
           "cameraPermission": "Cuenta Cuentas necesita usar la cámara para tomar la foto de tus diseños.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ],
     "experiments": {

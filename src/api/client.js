@@ -6,11 +6,14 @@
 // el que usan las pantallas (camelCase, valores listos para formularios), y
 // orden de los catálogos.
 //
-// Entorno de desarrollo: baseURL apunta a la IP de la PC en la red local y
-// no a localhost, porque en un dispositivo físico "localhost" es el propio
-// teléfono. La IP puede cambiar al reconectar la red (consultarla con
-// ipconfig) y el backend debe iniciarse con
-// "php artisan serve --host=0.0.0.0" para aceptar conexiones externas.
+// La dirección del backend se configura con la variable de entorno
+// EXPO_PUBLIC_API_URL (ver .env.example), sin modificar el código:
+// - Desarrollo: en .env.local, con la IP de la PC en la red local y no
+//   localhost, porque en un dispositivo físico "localhost" es el propio
+//   teléfono. El backend debe iniciarse con
+//   "php artisan serve --host=0.0.0.0" para aceptar conexiones externas.
+// - APK: en el bloque "env" del perfil de eas.json, con la URL pública del
+//   servidor. Expo incorpora el valor al compilar la app.
 // -----------------------------------------------------------------------
 
 import axios from "axios";
@@ -58,8 +61,18 @@ async function clearStoredToken() {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+// Debe leerse como process.env.EXPO_PUBLIC_API_URL literal: Expo reemplaza
+// esa expresión exacta por su valor al compilar.
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!API_URL) {
+  console.warn(
+    "EXPO_PUBLIC_API_URL no está configurada: la app no podrá conectarse al backend. Ver .env.example.",
+  );
+}
+
 const api = axios.create({
-  baseURL: "http://192.168.1.10:8000/api",
+  baseURL: API_URL,
 });
 
 // Adjunta el token de sesión, si existe, a todas las peticiones salientes.
@@ -217,6 +230,17 @@ export async function updatePassword({
     password: newPassword,
     password_confirmation: confirmNewPassword,
   });
+  return data; // { message }
+}
+
+/**
+ * Elimina la cuenta y todos sus datos de forma definitiva; el backend exige
+ * la contraseña actual. Al confirmarse, el token ya no existe en el servidor
+ * y se borra también del dispositivo.
+ */
+export async function deleteAccount({ password }) {
+  const { data } = await api.delete("/me", { data: { password } });
+  await clearStoredToken();
   return data; // { message }
 }
 

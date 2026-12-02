@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
 
 import {
+  deleteAccount,
   deleteBenefit,
   deleteIndirectCost as deleteIndirectCostApi,
   fetchBenefits,
@@ -528,6 +530,36 @@ export default function Configuraciones() {
     }
   };
 
+  // Eliminación de cuenta en dos pasos: un aviso de que la acción es
+  // irreversible y luego la contraseña, que verifica el backend. El error se
+  // muestra con un diálogo y no en la tarjeta porque el formulario ya se
+  // cerró al enviarse.
+  const [deleteWarningVisible, setDeleteWarningVisible] = useState(false);
+  const [deletePasswordVisible, setDeletePasswordVisible] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const deleteAccountFields: EditFieldModalField[] = [
+    {
+      key: "password",
+      label: "Contraseña",
+      value: "",
+      placeholder: "Introduce tu contraseña",
+      secureTextEntry: true,
+      icon: "lock-closed-outline",
+      helperText:
+        "Se borrarán de forma definitiva tus datos, materiales, empaques, diseños, fotos y cotizaciones.",
+    },
+  ];
+
+  const confirmDeleteAccount = async (v: Record<string, string>) => {
+    try {
+      await deleteAccount({ password: v.password });
+      router.replace("/login");
+    } catch (err) {
+      setDeleteError(getErrorMessage(err));
+    }
+  };
+
   // Iniciales del avatar de la sección de cuenta ("Ana Pérez" → "AP").
   const initials =
     `${name.trim().charAt(0)}${lastName.trim().charAt(0)}`.toUpperCase();
@@ -618,6 +650,16 @@ export default function Configuraciones() {
             <Text className={`mt-0.5 font-bold ${INK_TEXT}`}>••••••••</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.mutedInk} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => setDeleteWarningVisible(true)}
+          className="flex-row items-center justify-between border-t border-brand-input-border py-3"
+        >
+          <Text className="flex-1 font-bold text-brand-error">
+            Eliminar cuenta
+          </Text>
+          <Ionicons name="trash-outline" size={18} color={theme.mutedInk} />
         </Pressable>
       </Card>
 
@@ -824,6 +866,38 @@ export default function Configuraciones() {
         validate={validatePassword}
         onSave={savePassword}
         onClose={() => setChangingPassword(false)}
+      />
+
+      <ConfirmDialog
+        visible={deleteWarningVisible}
+        title="Eliminar cuenta"
+        message="Se borrarán tu cuenta y toda tu información: materiales, empaques, diseños con sus fotos, configuración, cotizaciones e historial. Esta acción no se puede deshacer."
+        confirmLabel="Continuar"
+        destructive
+        onConfirm={() => {
+          setDeleteWarningVisible(false);
+          setDeletePasswordVisible(true);
+        }}
+        onCancel={() => setDeleteWarningVisible(false)}
+      />
+
+      <EditFieldModal
+        visible={deletePasswordVisible}
+        title="Confirma con tu contraseña"
+        fields={deleteAccountFields}
+        saveLabel="Eliminar"
+        validate={(v) => (v.password ? null : "Ingresa tu contraseña.")}
+        onSave={confirmDeleteAccount}
+        onClose={() => setDeletePasswordVisible(false)}
+      />
+
+      <ConfirmDialog
+        visible={Boolean(deleteError)}
+        title="No se pudo eliminar la cuenta"
+        message={deleteError ?? ""}
+        confirmLabel="Entendido"
+        cancelLabel={null}
+        onConfirm={() => setDeleteError(null)}
       />
     </TabScreen>
   );
