@@ -67,12 +67,19 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 if (!API_URL) {
   console.warn(
-    "EXPO_PUBLIC_API_URL no está configurada: la app no podrá conectarse al backend. Ver .env.example.",
+    "EXPO_PUBLIC_API_URL no está configurada."
   );
 }
 
 const api = axios.create({
   baseURL: API_URL,
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  },
+  // Render (plan gratis) duerme el servidor tras 15 minutos sin uso y la
+  // primera respuesta al despertarlo puede tardar cerca de un minuto.
+  timeout: 60000,
 });
 
 // Adjunta el token de sesión, si existe, a todas las peticiones salientes.

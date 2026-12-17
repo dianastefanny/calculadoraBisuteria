@@ -11,14 +11,14 @@
       "icon": "./assets/images/icon.png"
     },
     "android": {
+      "package": "com.diana_maya.calculadoraBisuteria",
       "adaptiveIcon": {
         "backgroundColor": "#0D3B66",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "com.diana_maya.calculadoraBisuteria"
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
@@ -45,14 +45,7 @@
           "microphonePermission": false
         }
       ],
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "usesCleartextTraffic": true
-          }
-        }
-      ]
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
